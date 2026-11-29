@@ -31,72 +31,185 @@ class SignalActivity : Activity() {
         "H1" to "1h", "H4" to "4h", "D1" to "1day", "W1" to "1week", "MN1" to "1month"
     )
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun panel(color: Int, radius: Int = 18): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            setStroke(dp(1), Color.rgb(43, 61, 82))
+        }
+
+    private fun makeLabel(value: String): TextView = TextView(this).apply {
+        text = value.uppercase(Locale.getDefault())
+        textSize = 11f
+        letterSpacing = 0.08f
+        setTextColor(Color.rgb(137, 161, 187))
+        setPadding(0, dp(13), 0, dp(6))
+    }
+
+    private fun styleInput(view: EditText) {
+        view.textSize = 15f
+        view.setTextColor(Color.WHITE)
+        view.setHintTextColor(Color.rgb(111, 132, 155))
+        view.setPadding(dp(14), dp(12), dp(14), dp(12))
+        view.background = panel(Color.rgb(17, 31, 48), 12)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply {
+
+        val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 24, 22, 20)
-            setBackgroundColor(Color.rgb(13, 22, 35))
+            setBackgroundColor(Color.rgb(7, 16, 29))
         }
-        fun label(value: String) = TextView(this).apply {
-            text = value; textSize = 14f; setTextColor(Color.rgb(221, 233, 247))
-            setPadding(0, 12, 0, 5)
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(20))
+        }
+        scroll.addView(content)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = panel(Color.rgb(14, 30, 48), 22)
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+        }
+        val brand = TextView(this).apply {
+            text = "JARVIS  /  MARKET INTELLIGENCE"
+            textSize = 10f; letterSpacing = 0.12f
+            setTextColor(Color.rgb(65, 211, 190))
         }
         val heading = TextView(this).apply {
-            text = "AMARKETS MT5 • SIGNAL ROBOT"
-            textSize = 21f; gravity = Gravity.CENTER
-            setTextColor(Color.rgb(75, 211, 255)); setPadding(0, 4, 0, 12)
+            text = "Signal scanner"
+            textSize = 27f; setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(Color.WHITE); setPadding(0, dp(8), 0, dp(4))
         }
-        root.addView(heading)
-        root.addView(label("Instrumentlar (Twelve Data formatida, vergul bilan)"))
+        val subtitle = TextView(this).apply {
+            text = "AMarkets MT5 uchun impuls strategiyasi"
+            textSize = 13f; setTextColor(Color.rgb(158, 178, 200))
+        }
+        val pill = TextView(this).apply {
+            text = "●  MANUAL TRADING ONLY"
+            textSize = 10f; letterSpacing = 0.06f
+            setTextColor(Color.rgb(87, 220, 174))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = panel(Color.rgb(18, 55, 53), 30)
+        }
+        top.addView(brand)
+        top.addView(heading)
+        top.addView(subtitle)
+        val pillWrap = LinearLayout(this).apply {
+            setPadding(0, dp(14), 0, 0)
+            addView(pill)
+        }
+        top.addView(pillWrap)
+        content.addView(top)
+
+        val config = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = panel(Color.rgb(12, 25, 41), 20)
+            setPadding(dp(16), dp(6), dp(16), dp(16))
+        }
+        config.addView(makeLabel("Bozor instrumentlari"))
         symbols = EditText(this).apply {
             setSingleLine(false); minLines = 2
             setText(prefs.getString("symbols", "XAU/USD, EUR/USD, GBP/USD, BTC/USD"))
-            setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
+            hint = "XAU/USD, EUR/USD..."
         }
-        root.addView(symbols)
-        root.addView(label("Timeframe"))
+        styleInput(symbols)
+        config.addView(symbols)
+        config.addView(makeLabel("Timeframe"))
         timeframe = Spinner(this).apply {
             adapter = ArrayAdapter(this@SignalActivity, android.R.layout.simple_spinner_dropdown_item, frames.map { it.first })
             val saved = prefs.getString("frame", "M15")
             setSelection(frames.indexOfFirst { it.first == saved }.coerceAtLeast(0))
+            background = panel(Color.rgb(17, 31, 48), 12)
         }
-        root.addView(timeframe)
-        root.addView(label("Twelve Data API kaliti"))
+        config.addView(timeframe, LinearLayout.LayoutParams(-1, dp(50)))
+        config.addView(makeLabel("Twelve Data API kaliti"))
         apiKey = EditText(this).apply {
-            inputType = 129; setText(prefs.getString("api_key", ""))
-            setTextColor(Color.WHITE)
+            inputType = 129
+            setText(prefs.getString("api_key", ""))
+            hint = "API key"
         }
-        root.addView(apiKey)
-        root.addView(label("Kun boshidagi equity (hisob valyutasida)"))
+        styleInput(apiKey)
+        config.addView(apiKey)
+        content.addView(config, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+
+        val risk = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = panel(Color.rgb(12, 25, 41), 20)
+            setPadding(dp(16), dp(6), dp(16), dp(16))
+        }
+        val riskTitle = TextView(this).apply {
+            text = "RISK CONTROL"
+            textSize = 11f; letterSpacing = 0.1f
+            setTextColor(Color.rgb(255, 190, 92)); setPadding(0, dp(8), 0, dp(4))
+        }
+        risk.addView(riskTitle)
+        risk.addView(makeLabel("Kun boshidagi equity"))
         startEquity = EditText(this).apply {
-            inputType = 8194; setText(prefs.getString("start_equity", ""))
-            setTextColor(Color.WHITE); hint = "Masalan: 1000"
+            inputType = 8194; setText(prefs.getString("start_equity", "")); hint = "Masalan: 1000"
         }
-        root.addView(startEquity)
-        root.addView(label("Hozirgi equity (qo‘lda yangilang)"))
+        styleInput(startEquity); risk.addView(startEquity)
+        risk.addView(makeLabel("Hozirgi equity"))
         currentEquity = EditText(this).apply {
-            inputType = 8194; setText(prefs.getString("current_equity", ""))
-            setTextColor(Color.WHITE); hint = "Masalan: 980"
+            inputType = 8194; setText(prefs.getString("current_equity", "")); hint = "Masalan: 980"
         }
-        root.addView(currentEquity)
+        styleInput(currentEquity); risk.addView(currentEquity)
+        val limit = TextView(this).apply {
+            text = "KUNLIK MAKSIMAL ZARAR  •  5%"
+            textSize = 11f; setTextColor(Color.rgb(255, 190, 92))
+            setPadding(0, dp(12), 0, 0)
+        }
+        risk.addView(limit)
+        content.addView(risk, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+
         scanButton = Button(this).apply {
-            text = "SIGNALLARNI TEKSHIRISH"
+            text = "SCAN MARKETS   →"
+            textSize = 14f; letterSpacing = 0.06f
+            setTextColor(Color.rgb(5, 24, 34))
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(68, 224, 192), Color.rgb(73, 185, 231))
+            ).apply { cornerRadius = dp(15).toFloat() }
             setOnClickListener { scanMarkets() }
         }
-        root.addView(scanButton)
+        content.addView(scanButton, LinearLayout.LayoutParams(-1, dp(56)).apply {
+            topMargin = dp(18); bottomMargin = dp(16)
+        })
+
+        val resultCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = panel(Color.rgb(12, 25, 41), 20)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+        }
+        val resultHeading = TextView(this).apply {
+            text = "SIGNAL FEED"
+            textSize = 11f; letterSpacing = 0.1f
+            setTextColor(Color.rgb(65, 211, 190))
+        }
+        resultCard.addView(resultHeading)
         output = TextView(this).apply {
-            text = "Tayyor. API kalitini kiriting va instrumentlarni tanlang."
-            textSize = 14f; setTextColor(Color.WHITE); setPadding(0, 16, 0, 12)
+            text = "Scanner tayyor. API kalitini kiriting va bozorni tekshiring."
+            textSize = 14f; setTextColor(Color.rgb(225, 235, 245))
+            setPadding(0, dp(12), 0, dp(4))
+            setLineSpacing(dp(4).toFloat(), 1f)
         }
-        val scroll = ScrollView(this).apply { addView(output) }
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        resultCard.addView(output)
+        content.addView(resultCard)
+
         val footer = TextView(this).apply {
-            text = "FAQAT SIGNAL • BITIMNI O‘ZINGIZ OCHASIZ • AVTOSAVDO YO‘Q"
-            textSize = 11f; gravity = Gravity.CENTER; setTextColor(Color.rgb(255, 195, 90))
+            text = "SIGNAL ONLY  •  ORDERLAR QO‘LDA OCHILADI  •  AUTO-TRADE YO‘Q"
+            textSize = 9f; gravity = Gravity.CENTER
+            letterSpacing = 0.04f; setTextColor(Color.rgb(111, 132, 155))
+            setPadding(0, dp(18), 0, dp(8))
         }
-        root.addView(footer)
-        setContentView(root)
+        content.addView(footer)
+        setContentView(page)
     }
 
     private data class Candle(val open: Double, val high: Double, val low: Double, val close: Double)
