@@ -1,14 +1,19 @@
 package com.jarvis.assistant
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.os.Bundle
+import android.graphics.Color
 import android.view.Gravity
+import android.view.View
 import android.widget.*
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
+import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.max
 
 class SignalActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
@@ -16,90 +21,195 @@ class SignalActivity : Activity() {
     private lateinit var output: TextView
     private lateinit var symbols: EditText
     private lateinit var apiKey: EditText
-    private lateinit var equity: EditText
+    private lateinit var startEquity: EditText
+    private lateinit var currentEquity: EditText
+    private lateinit var timeframe: Spinner
+    private lateinit var scanButton: Button
+
+    private val frames = listOf(
+        "M1" to "1min", "M5" to "5min", "M15" to "15min", "M30" to "30min",
+        "H1" to "1h", "H4" to "4h", "D1" to "1day", "W1" to "1week", "MN1" to "1month"
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 28, 24, 24)
-            setBackgroundColor(0xFF101722.toInt())
+            setPadding(22, 24, 22, 20)
+            setBackgroundColor(Color.rgb(13, 22, 35))
         }
         fun label(value: String) = TextView(this).apply {
-            text = value; textSize = 15f; setTextColor(0xFFEAF2FF.toInt())
-            setPadding(0, 10, 0, 6)
+            text = value; textSize = 14f; setTextColor(Color.rgb(221, 233, 247))
+            setPadding(0, 12, 0, 5)
         }
         val heading = TextView(this).apply {
-            text = "AMARKETS MT5 • SIGNALS"; textSize = 22f
-            gravity = Gravity.CENTER; setTextColor(0xFF65D9FF.toInt())
+            text = "AMARKETS MT5 • SIGNAL ROBOT"
+            textSize = 21f; gravity = Gravity.CENTER
+            setTextColor(Color.rgb(75, 211, 255)); setPadding(0, 4, 0, 12)
         }
         root.addView(heading)
-        root.addView(label("Kuzatiladigan instrumentlar (vergul bilan)"))
+        root.addView(label("Instrumentlar (Twelve Data formatida, vergul bilan)"))
         symbols = EditText(this).apply {
-            setText(prefs.getString("symbols", "XAUUSD, EURUSD, GBPUSD, USDJPY"))
-            setTextColor(-1); setHintTextColor(0xFF9FB2C8.toInt())
+            setSingleLine(false); minLines = 2
+            setText(prefs.getString("symbols", "XAU/USD, EUR/USD, GBP/USD, BTC/USD"))
+            setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
         }
         root.addView(symbols)
-        root.addView(label("Twelve Data API kaliti (telefoningizda saqlanadi)"))
+        root.addView(label("Timeframe"))
+        timeframe = Spinner(this).apply {
+            adapter = ArrayAdapter(this@SignalActivity, android.R.layout.simple_spinner_dropdown_item, frames.map { it.first })
+            val saved = prefs.getString("frame", "M15")
+            setSelection(frames.indexOfFirst { it.first == saved }.coerceAtLeast(0))
+        }
+        root.addView(timeframe)
+        root.addView(label("Twelve Data API kaliti"))
         apiKey = EditText(this).apply {
-            inputType =  textInputTypePassword()
-            setText(prefs.getString("api_key", "")); setTextColor(-1)
+            inputType = 129; setText(prefs.getString("api_key", ""))
+            setTextColor(Color.WHITE)
         }
         root.addView(apiKey)
-        root.addView(label("Kun boshidagi hisob equity ($) — 5% limit nazorati uchun"))
-        equity = EditText(this).apply {
-            inputType = 8194
-            setText(prefs.getString("day_equity", "")); setTextColor(-1)
+        root.addView(label("Kun boshidagi equity (hisob valyutasida)"))
+        startEquity = EditText(this).apply {
+            inputType = 8194; setText(prefs.getString("start_equity", ""))
+            setTextColor(Color.WHITE); hint = "Masalan: 1000"
         }
-        root.addView(equity)
-        val scan = Button(this).apply {
-            text = "NARXLARNI TEKSHIRISH"
-            setOnClickListener { scanQuotes() }
+        root.addView(startEquity)
+        root.addView(label("Hozirgi equity (qo‘lda yangilang)"))
+        currentEquity = EditText(this).apply {
+            inputType = 8194; setText(prefs.getString("current_equity", ""))
+            setTextColor(Color.WHITE); hint = "Masalan: 980"
         }
-        root.addView(scan)
+        root.addView(currentEquity)
+        scanButton = Button(this).apply {
+            text = "SIGNALLARNI TEKSHIRISH"
+            setOnClickListener { scanMarkets() }
+        }
+        root.addView(scanButton)
         output = TextView(this).apply {
-            text = "Hozircha signal yo‘q. API kalitini kiriting va narxlarni tekshiring."
-            textSize = 15f; setTextColor(0xFFEAF2FF.toInt()); setPadding(0, 18, 0, 0)
+            text = "Tayyor. API kalitini kiriting va instrumentlarni tanlang."
+            textSize = 14f; setTextColor(Color.WHITE); setPadding(0, 16, 0, 12)
         }
         val scroll = ScrollView(this).apply { addView(output) }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val footer = TextView(this).apply {
+            text = "FAQAT SIGNAL • BITIMNI O‘ZINGIZ OCHASIZ • AVTOSAVDO YO‘Q"
+            textSize = 11f; gravity = Gravity.CENTER; setTextColor(Color.rgb(255, 195, 90))
+        }
+        root.addView(footer)
         setContentView(root)
     }
 
-    private fun textInputTypePassword() = 129
+    private data class Candle(val open: Double, val high: Double, val low: Double, val close: Double)
 
-    private fun scanQuotes() {
+    private fun scanMarkets() {
         val key = apiKey.text.toString().trim()
-        val list = symbols.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        val startEquity = equity.text.toString().toDoubleOrNull()
-        if (key.isBlank()) { output.text = "Twelve Data API kaliti kerak. Uni ilova ichida kiriting."; return }
-        if (list.isEmpty()) { output.text = "Kamida bitta instrument kiriting."; return }
+        val instruments = symbols.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val frame = frames[timeframe.selectedItemPosition]
+        val dayStart = startEquity.text.toString().toDoubleOrNull()
+        val nowEquity = currentEquity.text.toString().toDoubleOrNull()
+        if (key.isBlank()) { output.text = "Twelve Data API kalitini kiriting."; return }
+        if (instruments.isEmpty()) { output.text = "Kamida bitta instrument kiriting."; return }
+        if (dayStart == null || dayStart <= 0 || nowEquity == null || nowEquity < 0) {
+            output.text = "5% kunlik limitni tekshirish uchun kun boshidagi va hozirgi equity qiymatini kiriting."
+            return
+        }
         prefs.edit().putString("api_key", key).putString("symbols", symbols.text.toString())
-            .putString("day_equity", equity.text.toString()).apply()
-        output.text = "Narxlar olinmoqda…"
+            .putString("frame", frame.first).putString("start_equity", dayStart.toString())
+            .putString("current_equity", nowEquity.toString()).apply()
+
+        val lossPct = ((dayStart - nowEquity) / dayStart * 100.0).coerceAtLeast(0.0)
+        if (lossPct >= 5.0) {
+            output.text = "⛔ KUNLIK LIMITGA YETDI\nZarar: %.2f%%\n5%% limitdan oshdi. Yangi signal olishni to‘xtating.".format(Locale.US, lossPct)
+            return
+        }
+        scanButton.isEnabled = false
+        output.text = "Bozor ma’lumotlari olinmoqda…"
         worker.execute {
-            val lines = mutableListOf<String>()
-            for (symbol in list.take(8)) {
+            val results = mutableListOf<String>()
+            for (symbol in instruments.take(8)) {
                 try {
-                    val url = URL("https://api.twelvedata.com/price?symbol=${symbol}&apikey=${key}")
-                    val c = (url.openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 12000; readTimeout = 12000
-                    }
-                    val body = c.inputStream.bufferedReader().use { it.readText() }
-                    c.disconnect()
-                    val json = JSONObject(body)
-                    val price = json.optString("price")
-                    if (price.isNotBlank() && price != "null") lines.add("$symbol  •  $price  •  Faqat narx")
-                    else lines.add("$symbol  •  Ma’lumot yo‘q: ${json.optString("message", "tekshiring")}")
-                } catch (e: Exception) { lines.add("$symbol  •  Ulanish xatosi") }
+                    results.add(analyze(symbol, frame.second, key, frame.first))
+                } catch (e: Exception) {
+                    results.add("$symbol • Ma’lumot olinmadi: ${e.message ?: "ulanish xatosi"}")
+                }
             }
             runOnUiThread {
-                val limit = if (startEquity != null && startEquity > 0) "\nKunlik 5% limit: ${"%.2f".format(startEquity * 0.05)} USD. Joriy equity qo‘lda kiritilmaguncha real zarar hisoblanmaydi." else "\nKunlik 5% limit: kun boshidagi equity qiymatini kiriting."
-                output.text = lines.joinToString("\n") + limit +
-                    "\n\nDIQQAT: bu dastlabki narx tekshiruvi. Hozircha BUY/SELL signali, MT5 hisobiga ulanish va barcha timeframe skaneri yoqilmagan."
+                scanButton.isEnabled = true
+                output.text = "AMARKETS MT5 SIGNAL MONITOR\nTF: ${frame.first}\nKunlik equity pasayishi: %.2f%% (limit 5%%)\n\n".format(Locale.US, lossPct) +
+                    results.joinToString("\n\n") +
+                    "\n\nEslatma: narxlar tashqi Twelve Data manbasidan. AMarkets kotirovkasi bilan farq qilishi mumkin. Signal kafolat emas; order ochilmaydi."
             }
         }
     }
 
-    override fun onDestroy() { worker.shutdownNow(); super.onDestroy() }
+    private fun analyze(symbol: String, interval: String, key: String, frameName: String): String {
+        val encodedSymbol = URLEncoder.encode(symbol, "UTF-8")
+        val url = URL("https://api.twelvedata.com/time_series?symbol=$encodedSymbol&interval=$interval&outputsize=80&apikey=${URLEncoder.encode(key, "UTF-8")}")
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"; connectTimeout = 15000; readTimeout = 15000
+        }
+        val body = try {
+            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+            stream.bufferedReader().use { it.readText() }
+        } finally { connection.disconnect() }
+        val json = JSONObject(body)
+        if (json.has("status") && json.optString("status") == "error") {
+            return "$symbol • API: ${json.optString("message", "xatolik")}"
+        }
+        val values = json.optJSONArray("values") ?: return "$symbol • Shamlar topilmadi"
+        val candles = mutableListOf<Candle>()
+        for (i in values.length() - 1 downTo 0) {
+            val item = values.getJSONObject(i)
+            candles.add(Candle(item.getString("open").toDouble(), item.getString("high").toDouble(),
+                item.getString("low").toDouble(), item.getString("close").toDouble()))
+        }
+        if (candles.size < 30) return "$symbol • Signal uchun shamlar yetarli emas"
+        val closes = candles.map { it.close }
+        val emaFast = ema(closes, 9)
+        val emaSlow = ema(closes, 21)
+        val atr = atr(candles, 14)
+        val last = candles.last()
+        val bodySize = abs(last.close - last.open)
+        val rsi = rsi(closes, 14)
+        if (atr <= 0.0) return "$symbol • ATR hisoblanmadi"
+        val impulse = bodySize >= atr * 1.1
+        val buy = emaFast > emaSlow && last.close > last.open && impulse && rsi >= 55.0
+        val sell = emaFast < emaSlow && last.close < last.open && impulse && rsi <= 45.0
+        val direction = when { buy -> "BUY"; sell -> "SELL"; else -> "KUTISH" }
+        if (direction == "KUTISH") return "$symbol • $frameName: KUTISH\nNarx: ${fmt(last.close)} | RSI: ${fmt(rsi)} | Impuls: ${if (impulse) "bor" else "yo‘q"}"
+        val entry = last.close
+        val stop = if (buy) entry - atr * 1.5 else entry + atr * 1.5
+        val target = if (buy) entry + atr * 3.0 else entry - atr * 3.0
+        return "🔔 $direction • $symbol • $frameName\nEntry: ${fmt(entry)}\nSL: ${fmt(stop)}\nTP: ${fmt(target)}\nRSI: ${fmt(rsi)} • Risk/Reward: 1:2"
+    }
+
+    private fun ema(values: List<Double>, period: Int): Double {
+        val alpha = 2.0 / (period + 1.0)
+        var value = values.take(period).average()
+        for (v in values.drop(period)) value = alpha * v + (1.0 - alpha) * value
+        return value
+    }
+
+    private fun atr(candles: List<Candle>, period: Int): Double {
+        val ranges = candles.zipWithNext().map { (prev, cur) ->
+            max(cur.high - cur.low, max(abs(cur.high - prev.close), abs(cur.low - prev.close)))
+        }
+        return ranges.takeLast(period).average()
+    }
+
+    private fun rsi(closes: List<Double>, period: Int): Double {
+        val changes = closes.zipWithNext().map { it.second - it.first }.takeLast(period)
+        val gains = changes.filter { it > 0 }.sum() / period
+        val losses = -changes.filter { it < 0 }.sum() / period
+        if (losses == 0.0) return 100.0
+        val rs = gains / losses
+        return 100.0 - (100.0 / (1.0 + rs))
+    }
+
+    private fun fmt(value: Double) = String.format(Locale.US, "%.5f", value)
+
+    override fun onDestroy() {
+        worker.shutdownNow()
+        super.onDestroy()
+    }
 }
