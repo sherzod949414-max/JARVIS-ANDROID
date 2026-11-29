@@ -246,28 +246,90 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun runPhoneCommand(text: String): Boolean {
-        val q = text.lowercase(Locale.ROOT)
-        val pkg = when {
-            "telegram" in q -> "org.telegram.messenger"
-            "youtube" in q -> "com.google.android.youtube"
-            "chrome" in q || "brauzer" in q -> "com.android.chrome"
-            "whatsapp" in q -> "com.whatsapp"
-            "sozlam" in q || "настройк" in q -> null
-            else -> return false
+        val q = text.lowercase(Locale.ROOT).trim()
+        val openWords = listOf("och", "ochib ber", "ishga tushir", "запусти", "открой", "открыть")
+        val asksToOpen = openWords.any { q.contains(it) }
+
+        fun launchApp(packageName: String, displayName: String): Boolean {
+            val launch = packageManager.getLaunchIntentForPackage(packageName)
+                ?: throw IllegalStateException("$displayName ilovasi topilmadi yoki o‘rnatilmagan")
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(launch)
+            return true
         }
+
+        fun done(message: String): Boolean {
+            addLine("JARVIS", message)
+            speak(message)
+            return true
+        }
+
         return try {
-            val intent = if (pkg == null) Intent(android.provider.Settings.ACTION_SETTINGS)
-                else packageManager.getLaunchIntentForPackage(pkg)
-            if (intent == null) {
-                addLine("JARVIS", "Bu ilova telefonda topilmadi.")
-            } else {
-                startActivity(intent)
-                addLine("JARVIS", "Bajarildi.")
+            // Frequently used apps
+            when {
+                q.contains("telegram") && (asksToOpen || q == "telegram") ->
+                    return if (launchApp("org.telegram.messenger", "Telegram")) done("Telegram ochildi.") else true
+                q.contains("youtube") && (asksToOpen || q == "youtube") ->
+                    return if (launchApp("com.google.android.youtube", "YouTube")) done("YouTube ochildi.") else true
+                (q.contains("chrome") || q.contains("brauzer") || q.contains("браузер")) && (asksToOpen || q.contains("браузер")) ->
+                    return if (launchApp("com.android.chrome", "Chrome")) done("Brauzer ochildi.") else true
+                q.contains("whatsapp") && (asksToOpen || q == "whatsapp") ->
+                    return if (launchApp("com.whatsapp", "WhatsApp")) done("WhatsApp ochildi.") else true
+                (q.contains("kamera") || q.contains("камера")) && asksToOpen -> {
+                    startActivity(Intent("android.media.action.IMAGE_CAPTURE"))
+                    return done("Kamera ochildi.")
+                }
+                (q.contains("telefon") || q.contains("звонил") || q.contains("набор")) && (q.contains("och") || q.contains("звонил") || q.contains("набор")) -> {
+                    startActivity(Intent(Intent.ACTION_DIAL))
+                    return done("Telefon raqamini terish oynasi ochildi. Raqamni tekshirib, qo‘ng‘iroqni o‘zingiz tasdiqlang.")
+                }
+                (q.contains("sms") || q.contains("xabar yoz") || q.contains("сообщение")) && (asksToOpen || q.contains("yoz") || q.contains("отправ")) -> {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("smsto:")))
+                    return done("SMS oynasi ochildi. Xabarni tekshirib, yuborishni o‘zingiz tasdiqlang.")
+                }
+                (q.contains("xarita") || q.contains("карта") || q.contains("maps")) && asksToOpen -> {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=")))
+                    return done("Xarita ochildi.")
+                }
+                // Android settings pages
+                q.contains("wi-fi") || q.contains("wifi") || q.contains("вайфай") -> {
+                    startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
+                    return done("Wi-Fi sozlamalari ochildi.")
+                }
+                q.contains("bluetooth") || q.contains("блютуз") -> {
+                    startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+                    return done("Bluetooth sozlamalari ochildi.")
+                }
+                q.contains("ekran sozlam") || q.contains("display settings") || q.contains("настройки экрана") -> {
+                    startActivity(Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS))
+                    return done("Ekran sozlamalari ochildi.")
+                }
+                q.contains("ovoz sozlam") || q.contains("звук") -> {
+                    startActivity(Intent(android.provider.Settings.ACTION_SOUND_SETTINGS))
+                    return done("Ovoz sozlamalari ochildi.")
+                }
+                q.contains("sozlam") || q.contains("настройк") -> {
+                    startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+                    return done("Telefon sozlamalari ochildi.")
+                }
+                // Search the web with the phrase after the search command
+                q.startsWith("internetdan qidir") || q.startsWith("google dan qidir") ||
+                    q.startsWith("поиск в интернете") || q.startsWith("найди в интернете") -> {
+                    val query = q.substringAfter("qidir", "").ifBlank {
+                        q.substringAfter("интернете", "").trim()
+                    }.trim()
+                    if (query.isBlank()) {
+                        startActivity(Intent(Intent.ACTION_WEB_SEARCH))
+                    } else {
+                        startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", query))
+                    }
+                    return done(if (query.isBlank()) "Qidiruv ochildi." else "Internet qidiruvi ochildi: $query")
+                }
+                else -> return false
             }
-            true
-        } catch (_: Exception) {
-            addLine("JARVIS", "Ilovani ochib bo‘lmadi.")
-            true
+        } catch (e: Exception) {
+            val reason = e.message ?: "Android bu amalni bajara olmadi"
+            done("Bajarilmadi: $reason")
         }
     }
 
