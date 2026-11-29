@@ -87,7 +87,7 @@ class SignalActivity : Activity() {
             setPadding(dp(18), dp(18), dp(18), dp(18))
         }
         val brand = TextView(this).apply {
-            text = "YARASHBEK  /  MARKET INTELLIGENCE"
+            text = "SIGNAL.AI  /  SMART MARKET INTELLIGENCE"
             textSize = 10f; letterSpacing = 0.12f
             setTextColor(Color.rgb(65, 211, 190))
         }
@@ -250,7 +250,7 @@ class SignalActivity : Activity() {
     private fun toggleBackgroundMonitor() {
         val wm = WorkManager.getInstance(this)
         if (prefs.getBoolean("background_monitor", false)) {
-            wm.cancelUniqueWork("yarashbek_signal_monitor")
+            wm.cancelUniqueWork("signalai_signal_monitor")
             prefs.edit().putBoolean("background_monitor", false).apply()
             monitorButton.text = "FONDA AVTOMATIK KUZATISHNI YOQISH"
             output.text = "Fon kuzatuvi to‘xtatildi."
@@ -264,7 +264,7 @@ class SignalActivity : Activity() {
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val request = PeriodicWorkRequestBuilder<SignalMonitorWorker>(15, TimeUnit.MINUTES)
             .setConstraints(constraints).build()
-        wm.enqueueUniquePeriodicWork("yarashbek_signal_monitor", ExistingPeriodicWorkPolicy.UPDATE, request)
+        wm.enqueueUniquePeriodicWork("signalai_signal_monitor", ExistingPeriodicWorkPolicy.UPDATE, request)
         prefs.edit().putBoolean("background_monitor", true).apply()
         monitorButton.text = "FON KUZATUVINI TO‘XTATISH"
         output.text = "Fon kuzatuvi yoqildi. Android imkoniyatiga ko‘ra taxminan har 15 daqiqada bozor tekshiriladi. Signal topilsa bildirishnoma keladi."
