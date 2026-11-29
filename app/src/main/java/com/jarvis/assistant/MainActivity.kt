@@ -113,7 +113,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun showKeyDialog() {
         val field = EditText(this).apply {
             hint = "Gemini API kalitini shu yerga kiriting"
-            inputType =  textInputTypePassword()
+            inputType = textInputType()
             setText(prefs.getString("gemini_key", ""))
         }
         AlertDialog.Builder(this)
