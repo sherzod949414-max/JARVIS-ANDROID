@@ -2,6 +2,9 @@ package com.jarvis.assistant
 
 import android.app.Activity
 import android.os.Bundle
+import android.os.Build
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.view.Gravity
 import android.view.View
@@ -12,6 +15,12 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.Executors
+import androidx.work.Constraints
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.ExistingPeriodicWorkPolicy
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -25,6 +34,7 @@ class SignalActivity : Activity() {
     private lateinit var currentEquity: EditText
     private lateinit var timeframe: Spinner
     private lateinit var scanButton: Button
+    private lateinit var monitorButton: Button
 
     private val frames = listOf(
         "M1" to "1min", "M5" to "5min", "M15" to "15min", "M30" to "30min",
@@ -77,7 +87,7 @@ class SignalActivity : Activity() {
             setPadding(dp(18), dp(18), dp(18), dp(18))
         }
         val brand = TextView(this).apply {
-            text = "JARVIS  /  MARKET INTELLIGENCE"
+            text = "YARASHBEK  /  MARKET INTELLIGENCE"
             textSize = 10f; letterSpacing = 0.12f
             setTextColor(Color.rgb(65, 211, 190))
         }
@@ -179,7 +189,18 @@ class SignalActivity : Activity() {
             setOnClickListener { scanMarkets() }
         }
         content.addView(scanButton, LinearLayout.LayoutParams(-1, dp(56)).apply {
-            topMargin = dp(18); bottomMargin = dp(16)
+            topMargin = dp(18); bottomMargin = dp(10)
+        })
+
+        monitorButton = Button(this).apply {
+            text = if (prefs.getBoolean("background_monitor", false)) "FON KUZATUVINI TO‘XTATISH" else "FONDA AVTOMATIK KUZATISHNI YOQISH"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            background = panel(Color.rgb(25, 53, 78), 14)
+            setOnClickListener { toggleBackgroundMonitor() }
+        }
+        content.addView(monitorButton, LinearLayout.LayoutParams(-1, dp(52)).apply {
+            bottomMargin = dp(16)
         })
 
         val resultCard = LinearLayout(this).apply {
@@ -210,6 +231,43 @@ class SignalActivity : Activity() {
         }
         content.addView(footer)
         setContentView(page)
+    }
+
+    private fun saveMonitorSettings(): Boolean {
+        val key = apiKey.text.toString().trim()
+        val instruments = symbols.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (key.isBlank() || instruments.isEmpty()) {
+            output.text = "Avtomatik kuzatuv uchun API kaliti va kamida bitta instrument kiriting."
+            return false
+        }
+        prefs.edit().putString("api_key", key).putString("symbols", symbols.text.toString())
+            .putString("frame", frames[timeframe.selectedItemPosition].first)
+            .putString("start_equity", startEquity.text.toString())
+            .putString("current_equity", currentEquity.text.toString()).apply()
+        return true
+    }
+
+    private fun toggleBackgroundMonitor() {
+        val wm = WorkManager.getInstance(this)
+        if (prefs.getBoolean("background_monitor", false)) {
+            wm.cancelUniqueWork("yarashbek_signal_monitor")
+            prefs.edit().putBoolean("background_monitor", false).apply()
+            monitorButton.text = "FONDA AVTOMATIK KUZATISHNI YOQISH"
+            output.text = "Fon kuzatuvi to‘xtatildi."
+            return
+        }
+        if (!saveMonitorSettings()) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 701)
+        }
+        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        val request = PeriodicWorkRequestBuilder<SignalMonitorWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(constraints).build()
+        wm.enqueueUniquePeriodicWork("yarashbek_signal_monitor", ExistingPeriodicWorkPolicy.UPDATE, request)
+        prefs.edit().putBoolean("background_monitor", true).apply()
+        monitorButton.text = "FON KUZATUVINI TO‘XTATISH"
+        output.text = "Fon kuzatuvi yoqildi. Android imkoniyatiga ko‘ra taxminan har 15 daqiqada bozor tekshiriladi. Signal topilsa bildirishnoma keladi."
     }
 
     private data class Candle(val open: Double, val high: Double, val low: Double, val close: Double)
