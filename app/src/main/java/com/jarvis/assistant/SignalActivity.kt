@@ -315,7 +315,7 @@ class SignalActivity : Activity() {
 
     private fun analyze(symbol: String, interval: String, key: String, frameName: String): String {
         val encodedSymbol = URLEncoder.encode(symbol, "UTF-8")
-        val url = URL("https://api.twelvedata.com/time_series?symbol=$encodedSymbol&interval=$interval&outputsize=80&apikey=${URLEncoder.encode(key, "UTF-8")}")
+        val url = URL("https://api.twelvedata.com/time_series?symbol=$encodedSymbol&interval=$interval&outputsize=250&apikey=${URLEncoder.encode(key, "UTF-8")}")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"; connectTimeout = 15000; readTimeout = 15000
         }
@@ -334,7 +334,7 @@ class SignalActivity : Activity() {
             candles.add(Candle(item.getString("open").toDouble(), item.getString("high").toDouble(),
                 item.getString("low").toDouble(), item.getString("close").toDouble()))
         }
-        if (candles.size < 30) return "$symbol • Signal uchun shamlar yetarli emas"
+        if (candles.size < 210) return "$symbol • Signal uchun shamlar yetarli emas"
         val closes = candles.map { it.close }
         val ema9 = ema(closes, 9)
         val ema21 = ema(closes, 21)
@@ -348,7 +348,6 @@ class SignalActivity : Activity() {
         val bodyRatio = abs(last.close - last.open) / candleRange
         val impulse = abs(last.close - last.open) >= atr * 0.8 && bodyRatio >= 0.60
         val macdLine = ema(closes, 12) - ema(closes, 26)
-        val macdSignal = ema(closes.takeLast(35).map { it }, 9) // signal-line approximation on recent MACD context
         val macdBull = macdLine > 0.0
         val macdBear = macdLine < 0.0
         val previous = candles.dropLast(1).takeLast(20)
