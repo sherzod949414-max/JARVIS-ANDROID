@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "JARVIS"
+rootProject.name = "YARASHBEK"
 include(":app")
