@@ -21,7 +21,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    dependencies {\n        implementation("androidx.work:work-runtime-ktx:2.10.0")\n        implementation("androidx.core:core-ktx:1.15.0")\n    }\n\n    kotlinOptions {
+    kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+dependencies {
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.core:core-ktx:1.15.0")
 }
