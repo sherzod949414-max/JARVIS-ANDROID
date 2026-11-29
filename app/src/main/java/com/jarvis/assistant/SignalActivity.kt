@@ -97,7 +97,7 @@ class SignalActivity : Activity() {
             setTextColor(Color.WHITE); setPadding(0, dp(8), 0, dp(4))
         }
         val subtitle = TextView(this).apply {
-            text = "AMarkets MT5 uchun impuls strategiyasi"
+            text = "Kuchli impuls + trend + momentum tasdiqlari"
             textSize = 13f; setTextColor(Color.rgb(158, 178, 200))
         }
         val pill = TextView(this).apply {
@@ -336,22 +336,42 @@ class SignalActivity : Activity() {
         }
         if (candles.size < 30) return "$symbol • Signal uchun shamlar yetarli emas"
         val closes = candles.map { it.close }
-        val emaFast = ema(closes, 9)
-        val emaSlow = ema(closes, 21)
+        val ema9 = ema(closes, 9)
+        val ema21 = ema(closes, 21)
+        val ema50 = ema(closes, 50)
+        val ema200 = ema(closes, 200)
         val atr = atr(candles, 14)
         val last = candles.last()
-        val bodySize = abs(last.close - last.open)
-        val rsi = rsi(closes, 14)
+        val rsiValue = rsi(closes, 14)
         if (atr <= 0.0) return "$symbol • ATR hisoblanmadi"
-        val impulse = bodySize >= atr * 1.1
-        val buy = emaFast > emaSlow && last.close > last.open && impulse && rsi >= 55.0
-        val sell = emaFast < emaSlow && last.close < last.open && impulse && rsi <= 45.0
+        val candleRange = (last.high - last.low).coerceAtLeast(0.0000001)
+        val bodyRatio = abs(last.close - last.open) / candleRange
+        val impulse = abs(last.close - last.open) >= atr * 0.8 && bodyRatio >= 0.60
+        val macdLine = ema(closes, 12) - ema(closes, 26)
+        val macdSignal = ema(closes.takeLast(35).map { it }, 9) // signal-line approximation on recent MACD context
+        val macdBull = macdLine > 0.0
+        val macdBear = macdLine < 0.0
+        val previous = candles.dropLast(1).takeLast(20)
+        val breakoutUp = previous.isNotEmpty() && last.close > previous.maxOf { it.high }
+        val breakoutDown = previous.isNotEmpty() && last.close < previous.minOf { it.low }
+        val closeNearHigh = (last.close - last.low) / candleRange >= 0.70
+        val closeNearLow = (last.high - last.close) / candleRange >= 0.70
+        val buyTrend = ema9 > ema21 && ema21 > ema50 && last.close > ema50 && ema50 > ema200
+        val sellTrend = ema9 < ema21 && ema21 < ema50 && last.close < ema50 && ema50 < ema200
+        val buyScore = listOf(buyTrend, rsiValue in 52.0..70.0, macdBull, impulse && last.close > last.open, closeNearHigh, breakoutUp).count { it }
+        val sellScore = listOf(sellTrend, rsiValue in 30.0..48.0, macdBear, impulse && last.close < last.open, closeNearLow, breakoutDown).count { it }
+        val buy = buyTrend && buyScore >= 4
+        val sell = sellTrend && sellScore >= 4
         val direction = when { buy -> "BUY"; sell -> "SELL"; else -> "KUTISH" }
-        if (direction == "KUTISH") return "$symbol • $frameName: KUTISH\nNarx: ${fmt(last.close)} | RSI: ${fmt(rsi)} | Impuls: ${if (impulse) "bor" else "yo‘q"}"
+        if (direction == "KUTISH") return "$symbol • $frameName: KUTISH\\nKuch: BUY $buyScore/6 | SELL $sellScore/6\\nRSI: ${fmt(rsiValue)} | Trend: ${if (ema9 > ema21) "UP" else "DOWN/FLAT"}"
         val entry = last.close
         val stop = if (buy) entry - atr * 1.5 else entry + atr * 1.5
-        val target = if (buy) entry + atr * 3.0 else entry - atr * 3.0
-        return "🔔 $direction • $symbol • $frameName\nEntry: ${fmt(entry)}\nSL: ${fmt(stop)}\nTP: ${fmt(target)}\nRSI: ${fmt(rsi)} • Risk/Reward: 1:2"
+        val risk = abs(entry - stop)
+        val tp1 = if (buy) entry + risk else entry - risk
+        val tp2 = if (buy) entry + risk * 2.0 else entry - risk * 2.0
+        val tp3 = if (buy) entry + risk * 3.0 else entry - risk * 3.0
+        val score = if (buy) buyScore else sellScore
+        return "🔔 $direction • $symbol • $frameName\\nKuch: $score/6 • Trend tasdiqlandi\\nEntry: ${fmt(entry)}\\nSL: ${fmt(stop)}\\nTP1: ${fmt(tp1)}\\nTP2: ${fmt(tp2)}\\nTP3: ${fmt(tp3)}\\nRSI: ${fmt(rsiValue)} • Risk/Reward: 1:1 / 1:2 / 1:3"
     }
 
     private fun ema(values: List<Double>, period: Int): Double {
