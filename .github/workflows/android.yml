@@ -1,4 +1,4 @@
-name: Build YARASHBEK APK
+name: Build SIGNAL.AI APK
 
 "on":
   workflow_dispatch:
@@ -39,5 +39,5 @@ jobs:
       - name: Save APK
         uses: actions/upload-artifact@v4
         with:
-          name: YARASHBEK-APK
+          name: SIGNAL.AI-APK
           path: app/build/outputs/apk/debug/app-debug.apk
