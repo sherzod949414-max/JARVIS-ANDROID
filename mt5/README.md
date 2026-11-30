@@ -1,28 +1,54 @@
-# MT5 Impulse Signal Only
+# SIGNAL.AI MT5 Expert Advisors
 
-This folder contains a MetaTrader 5 Expert Advisor source file that scans the chart symbol on M1, M5, M15, M30, H1, H4, D1, W1 and MN1.
+This folder contains two separate MetaTrader 5 Expert Advisors:
 
-## Important
-- **Signal-only:** it does not place, modify, or close orders.
-- Alerts include BUY/SELL, entry, SL, TP and an estimated lot size.
-- Default risk estimate is 1% of equity (configurable); it is informational only.
-- Daily loss guard is 5% of the equity recorded when the EA first starts on that broker-server day. It suppresses further signals after the threshold is reached.
-- The EA must run in desktop MetaTrader 5. MT5 Android cannot run custom Expert Advisors. GitHub stores the source; it does not run the EA continuously.
-- Push alerts require MetaQuotes ID configured in desktop MT5: Tools -> Options -> Notifications, then enable notifications in the EA inputs.
-- Attach the EA to a chart for the symbol you want to scan. It scans all listed timeframes for that symbol.
+- `ImpulseSignalOnly.mq5` — alert-only scanner; it never places trades.
+- `SignalAI_AutoTrade_EA.mq5` — automatic execution prototype with risk controls.
 
-## Install
-1. Open MetaTrader 5 on a Windows computer.
-2. Press F4 to open MetaEditor.
-3. Copy `ImpulseSignalOnly.mq5` into `MQL5/Experts/`.
-4. Compile it in MetaEditor (F7).
-5. Attach it to the desired symbol chart and enable Algo Trading (needed for EAs to run, but this EA never sends orders).
-6. Test on a demo account first.
+## Auto-trading EA: important safety defaults
 
-## Strategy (initial configurable baseline)
-- EMA 9 / EMA 21 trend direction
-- Candle body at least 0.8 x ATR(14)
-- RSI(14) confirmation (BUY >= 55, SELL <= 45)
-- SL = 1.5 x ATR; TP = 2 x stop distance
+The automatic EA is deliberately **disabled by default**:
 
-This is an initial implementation, not a guarantee of profitable signals. Compile and demo-test before relying on alerts.
+- `EnableAutoTrading = false` — no orders are sent until the user explicitly enables it in EA inputs.
+- `AllowRealAccount = false` — real accounts are blocked by default. Start on an AMarkets demo account.
+- Per-trade risk defaults to 0.5% of equity and is capped in code at 2%.
+- Daily equity-loss guard defaults to 5% and blocks new entries after the threshold is reached.
+- The EA does not average down, grid, martingale, or add to an existing position.
+- At most one position for this EA's magic number and chart symbol is allowed at a time.
+- The daily baseline is saved in terminal Global Variables so restarting MT5 during the same broker-server day does not reset it.
+- A spread filter, broker stop-distance check, and broker-calculated position sizing are applied before an order is sent.
+
+The daily loss guard blocks new entries; it does not guarantee a maximum realized loss. Gaps, slippage, commissions, swaps, rejected stops, connection loss, and broker execution can cause actual loss to differ from the estimate. No strategy or signal is guaranteed to be profitable.
+
+## Strategy baseline
+
+Signals are evaluated on a newly opened bar, using the last fully closed candle:
+
+- EMA 9 / 21 / 50 / 200 trend alignment.
+- RSI(14): BUY >= 55, SELL <= 45.
+- MACD main/signal confirmation.
+- Impulse candle body >= 1.1 x ATR(14).
+- Optional breakout confirmation over the previous 10 closed candles (enabled by default).
+- SL = 1.5 x ATR; TP = 2 x stop distance.
+
+The EA trades only the symbol and timeframe of the chart it is attached to. Attach separate instances to other symbols/timeframes only after testing their settings and total portfolio risk.
+
+## Install on an AMarkets VPS (Windows MT5)
+
+1. Log in to the AMarkets VPS using its supplied Windows Remote Desktop details.
+2. Install/open the AMarkets MetaTrader 5 desktop terminal and log in to a **demo** account first.
+3. In MT5 press F4 to open MetaEditor.
+4. Copy `SignalAI_AutoTrade_EA.mq5` into `MQL5/Experts/`.
+5. Open the file in MetaEditor and compile with F7. Review the compiler output; a successful compile must show 0 errors.
+6. In MT5, open a demo chart for one instrument and timeframe, then attach SIGNAL.AI AutoTrade EA from Navigator -> Expert Advisors.
+7. Keep `EnableAutoTrading=false` for the first check. Confirm the EA initializes and logs its status.
+8. For demo forward testing only, set `EnableAutoTrading=true`, leave `AllowRealAccount=false`, enable the platform's Algo Trading permission, and monitor the Experts/Journal tabs.
+9. Do not enable it on a real account until you have independently reviewed the source, tested in Strategy Tester and demo-forward-tested across different market conditions.
+
+## Android app status
+
+The current Android APK is a signal scanner using Twelve Data; it is **not yet connected** to this MT5 EA or to an MT5/VPS control API. The EA runs inside desktop MT5 on the VPS. A separate authenticated, encrypted bridge/service is still required before an Android APK can safely display EA status or send remote start/stop/configuration commands. Never put MT5 passwords, broker credentials, or API secrets in the Android APK or a public GitHub repository.
+
+## Existing signal-only EA
+
+`ImpulseSignalOnly.mq5` remains available for alerts without order execution. MT5 Android cannot run custom Expert Advisors; an EA must run in desktop MT5 on a Windows computer or VPS.
