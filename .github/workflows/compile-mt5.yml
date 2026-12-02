@@ -1,0 +1,47 @@
+name: Compile SIGNAL.AI MT5 EA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  compile:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install MetaTrader 5
+        shell: pwsh
+        run: |
+          $installer = "$env:RUNNER_TEMP\mt5setup.exe"
+          Invoke-WebRequest -Uri "https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe" -OutFile $installer
+          Start-Process -FilePath $installer -ArgumentList '/auto', '/path:C:\MT5' -Wait
+          $editor = Get-ChildItem 'C:\MT5' -Filter 'metaeditor64.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $editor) { throw "MetaEditor executable not found after MT5 installation." }
+          "METAEDITOR=$($editor.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Compile SIGNAL.AI
+        shell: pwsh
+        run: |
+          $experts = Join-Path (Split-Path $env:METAEDITOR) 'MQL5\Experts'
+          New-Item -ItemType Directory -Force -Path $experts | Out-Null
+          $source = Join-Path $PWD 'mt5\SignalAI_AutoTrade_EA.mq5'
+          Copy-Item $source $experts
+          $target = Join-Path $experts 'SignalAI_AutoTrade_EA.mq5'
+          Start-Process -FilePath $env:METAEDITOR -ArgumentList "/compile:$target", '/log' -Wait
+          $compiled = Join-Path $experts 'SignalAI_AutoTrade_EA.ex5'
+          $log = Join-Path $experts 'SignalAI_AutoTrade_EA.log'
+          if (Test-Path $log) { Get-Content $log }
+          if (-not (Test-Path $compiled)) { throw "Compilation did not produce an EX5 file. See compiler log above." }
+
+      - name: Upload compiled EA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SIGNAL-AI-MT5-EX5
+          path: C:\MT5\**\MQL5\Experts\SignalAI_AutoTrade_EA.ex5
+          if-no-files-found: error
