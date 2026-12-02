@@ -101,7 +101,7 @@ class SignalActivity : Activity() {
             textSize = 13f; setTextColor(Color.rgb(158, 178, 200))
         }
         val pill = TextView(this).apply {
-            text = "●  MT5 EA + ANDROID MONITOR"
+            text = "●  MT5 EA READY  •  VPS BRIDGE PENDING"
             textSize = 10f; letterSpacing = 0.06f
             setTextColor(Color.rgb(87, 220, 174))
             setPadding(dp(10), dp(8), dp(10), dp(8))
