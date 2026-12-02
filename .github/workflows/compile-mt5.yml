@@ -1,11 +1,14 @@
 name: Compile SIGNAL.AI MT5 EA
 
 on:
+  push:
+    paths:
+      - 'mt5/SignalAI_AutoTrade_EA.mq5'
+      - '.github/workflows/compile-mt5.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: write
 
 jobs:
   compile:
@@ -28,7 +31,8 @@ jobs:
       - name: Compile SIGNAL.AI
         shell: pwsh
         run: |
-          $experts = Join-Path (Split-Path $env:METAEDITOR) 'MQL5\Experts'
+          $terminal = Split-Path $env:METAEDITOR
+          $experts = Join-Path $terminal 'MQL5\Experts'
           New-Item -ItemType Directory -Force -Path $experts | Out-Null
           $source = Join-Path $PWD 'mt5\SignalAI_AutoTrade_EA.mq5'
           Copy-Item $source $experts
