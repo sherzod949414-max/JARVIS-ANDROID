@@ -83,7 +83,7 @@ class SignalActivity : Activity() {
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = panel(Color.rgb(14, 30, 48), 22)
+            background = panel(Color.rgb(10, 27, 43), 24)
             setPadding(dp(18), dp(18), dp(18), dp(18))
         }
         val brand = TextView(this).apply {
@@ -92,16 +92,16 @@ class SignalActivity : Activity() {
             setTextColor(Color.rgb(65, 211, 190))
         }
         val heading = TextView(this).apply {
-            text = "SIGNAL.AI trading terminal"
+            text = "SIGNAL.AI\nTrading Intelligence"
             textSize = 27f; setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(Color.WHITE); setPadding(0, dp(8), 0, dp(4))
         }
         val subtitle = TextView(this).apply {
-            text = "Kuchli impuls + trend + momentum tasdiqlari"
+            text = "Trend • Momentum • Impulse confirmation"
             textSize = 13f; setTextColor(Color.rgb(158, 178, 200))
         }
         val pill = TextView(this).apply {
-            text = "●  MT5 EA READY  •  VPS BRIDGE PENDING"
+            text = "●  MARKET SCANNER  •  MT5 BRIDGE PENDING"
             textSize = 10f; letterSpacing = 0.06f
             setTextColor(Color.rgb(87, 220, 174))
             setPadding(dp(10), dp(8), dp(10), dp(8))
@@ -116,6 +116,34 @@ class SignalActivity : Activity() {
         }
         top.addView(pillWrap)
         content.addView(top)
+
+        // Configured safeguards summary; not live broker account data.
+        val overview = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        fun overviewTile(label: String, value: String, accent: Int): LinearLayout =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = panel(Color.rgb(13, 29, 46), 16)
+                setPadding(dp(12), dp(13), dp(8), dp(13))
+                addView(TextView(this@SignalActivity).apply {
+                    text = label; textSize = 9f; letterSpacing = 0.07f
+                    setTextColor(Color.rgb(137, 161, 187))
+                })
+                addView(TextView(this@SignalActivity).apply {
+                    text = value; textSize = 19f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setTextColor(accent); setPadding(0, dp(6), 0, 0)
+                })
+            }
+        overview.addView(overviewTile("RISK / TRADE", "0.5%", Color.rgb(65, 211, 190)),
+            LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
+        overview.addView(overviewTile("DAILY STOP", "5%", Color.rgb(255, 190, 92)),
+            LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
+        overview.addView(overviewTile("MODE", "DEMO", Color.rgb(105, 185, 245)),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        content.addView(overview, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
         val config = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
