@@ -14,7 +14,8 @@ The automatic EA is deliberately **disabled by default**:
 - Per-trade risk defaults to 0.5% of equity and is capped in code at 2%.
 - Daily equity-loss guard defaults to 5% and blocks new entries after the threshold is reached.
 - The EA does not average down, grid, martingale, or add to an existing position.
-- At most one position for this EA's magic number and chart symbol is allowed at a time.
+- At most 2 total open positions across all symbols for this EA magic number by default (`MaxTotalOpenPositions`).
+- Maximum 5 entry deals per broker-server day across this EA magic number by default (`MaxEntriesPerDay`).
 - The daily baseline is saved in terminal Global Variables so restarting MT5 during the same broker-server day does not reset it.
 - A spread filter, broker stop-distance check, and broker-calculated position sizing are applied before an order is sent.
 
@@ -31,7 +32,7 @@ Signals are evaluated on a newly opened bar, using the last fully closed candle:
 - Optional breakout confirmation over the previous 10 closed candles (enabled by default).
 - SL = 1.5 x ATR; TP = 2 x stop distance.
 
-The EA trades only the symbol and timeframe of the chart it is attached to. Attach separate instances to other symbols/timeframes only after testing their settings and total portfolio risk.
+Each EA instance evaluates the symbol and timeframe of the chart it is attached to. Multiple charts share the same magic number and portfolio-wide open-position / daily-entry limits. Test carefully before attaching additional instances.
 
 ## Install on an AMarkets VPS (Windows MT5)
 
@@ -47,7 +48,7 @@ The EA trades only the symbol and timeframe of the chart it is attached to. Atta
 
 ## Android app status
 
-The current Android APK is a signal scanner using Twelve Data; it is **not yet connected** to this MT5 EA or to an MT5/VPS control API. The EA runs inside desktop MT5 on the VPS. A separate authenticated, encrypted bridge/service is still required before an Android APK can safely display EA status or send remote start/stop/configuration commands. Never put MT5 passwords, broker credentials, or API secrets in the Android APK or a public GitHub repository.
+The current Android APK is a market scanner using Twelve Data; it is **not yet connected** to this MT5 EA or to an MT5/VPS control API. The app labels this limitation clearly. The EA runs inside desktop MT5 on the VPS. A separate authenticated, encrypted bridge/service is still required before an Android APK can safely display EA status or send remote start/stop/configuration commands. Never put MT5 passwords, broker credentials, or API secrets in the Android APK or a public GitHub repository.
 
 ## Existing signal-only EA
 
