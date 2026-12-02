@@ -129,6 +129,19 @@ int CountOurOpenPositions()
    return count;
 }
 
+bool HasOurPositionOnSymbol(const string symbol)
+{
+   for(int i = PositionsTotal() - 1; i >= 0; --i)
+   {
+      ulong ticket = PositionGetTicket(i);
+      if(ticket == 0) continue;
+      if((ulong)PositionGetInteger(POSITION_MAGIC) == MagicNumber &&
+         PositionGetString(POSITION_SYMBOL) == symbol)
+         return true;
+   }
+   return false;
+}
+
 int CountOurEntriesToday()
 {
    MqlDateTime dt;
@@ -137,6 +150,9 @@ int CountOurEntriesToday()
    datetime dayStart = StructToTime(dt);
    if(!HistorySelect(dayStart, TimeTradeServer())) return MaxEntriesPerDay; // Fail closed
 
+   // Count unique entry orders, not individual deals: partial fills must
+   // consume only one daily entry slot.
+   ulong countedOrders[];
    int count = 0;
    int total = HistoryDealsTotal();
    for(int i = 0; i < total; ++i)
@@ -145,7 +161,22 @@ int CountOurEntriesToday()
       if(deal == 0) continue;
       if((ulong)HistoryDealGetInteger(deal, DEAL_MAGIC) != MagicNumber) continue;
       ENUM_DEAL_ENTRY entry = (ENUM_DEAL_ENTRY)HistoryDealGetInteger(deal, DEAL_ENTRY);
-      if(entry == DEAL_ENTRY_IN || entry == DEAL_ENTRY_INOUT) count++;
+      if(entry != DEAL_ENTRY_IN && entry != DEAL_ENTRY_INOUT) continue;
+
+      ulong orderId = (ulong)HistoryDealGetInteger(deal, DEAL_ORDER);
+      if(orderId == 0) continue;
+      bool alreadyCounted = false;
+      for(int j = 0; j < ArraySize(countedOrders); ++j)
+      {
+         if(countedOrders[j] == orderId) { alreadyCounted = true; break; }
+      }
+      if(!alreadyCounted)
+      {
+         int n = ArraySize(countedOrders);
+         ArrayResize(countedOrders, n + 1);
+         countedOrders[n] = orderId;
+         count++;
+      }
    }
    return count;
 }
@@ -211,6 +242,7 @@ void EvaluateClosedBar()
    }
 
    if(DailyLossLimitReached() || CountOurOpenPositions() >= MaxTotalOpenPositions ||
+      HasOurPositionOnSymbol(_Symbol) ||
       CountOurEntriesToday() >= MaxEntriesPerDay || !SpreadIsAcceptable())
       return;
 
