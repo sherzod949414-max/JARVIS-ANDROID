@@ -26,6 +26,8 @@ input double StopATRMultiplier       = 1.50;
 input double RewardRisk              = 2.00;
 input int    BreakoutLookback        = 10;
 input bool   RequireBreakout         = true;
+input int    MaxTotalOpenPositions   = 2;  // Across all symbols for this EA magic number
+input int    MaxEntriesPerDay        = 5;
 input int    MaxSpreadPoints         = 40;
 input ulong  MagicNumber             = 20261130;
 input int    DeviationPoints         = 20;
@@ -114,17 +116,38 @@ bool ReadBufferValue(const int handle, const int buffer, const int shift, double
    return true;
 }
 
-bool HasOurOpenPosition()
+int CountOurOpenPositions()
 {
+   int count = 0;
    for(int i = PositionsTotal() - 1; i >= 0; --i)
    {
       ulong ticket = PositionGetTicket(i);
       if(ticket == 0) continue;
-      if(PositionGetString(POSITION_SYMBOL) == _Symbol &&
-         (ulong)PositionGetInteger(POSITION_MAGIC) == MagicNumber)
-         return true;
+      if((ulong)PositionGetInteger(POSITION_MAGIC) == MagicNumber)
+         count++;
    }
-   return false;
+   return count;
+}
+
+int CountOurEntriesToday()
+{
+   MqlDateTime dt;
+   TimeToStruct(TimeTradeServer(), dt);
+   dt.hour = 0; dt.min = 0; dt.sec = 0;
+   datetime dayStart = StructToTime(dt);
+   if(!HistorySelect(dayStart, TimeTradeServer())) return MaxEntriesPerDay; // Fail closed
+
+   int count = 0;
+   int total = HistoryDealsTotal();
+   for(int i = 0; i < total; ++i)
+   {
+      ulong deal = HistoryDealGetTicket(i);
+      if(deal == 0) continue;
+      if((ulong)HistoryDealGetInteger(deal, DEAL_MAGIC) != MagicNumber) continue;
+      ENUM_DEAL_ENTRY entry = (ENUM_DEAL_ENTRY)HistoryDealGetInteger(deal, DEAL_ENTRY);
+      if(entry == DEAL_ENTRY_IN || entry == DEAL_ENTRY_INOUT) count++;
+   }
+   return count;
 }
 
 int VolumeDigits(const double step)
@@ -187,8 +210,7 @@ void EvaluateClosedBar()
       return;
    }
 
-   if(DailyLossLimitReached() || HasOurOpenPosition() || !SpreadIsAcceptable())
-      return;
+   if(DailyLossLimitReached() || CountOurOpenPositions() >= MaxTotalOpenPositions ||\n      CountOurEntriesToday() >= MaxEntriesPerDay || !SpreadIsAcceptable())\n      return;
 
    MqlRates rates[];
    ArraySetAsSeries(rates, true);
@@ -285,9 +307,9 @@ int OnInit()
 {
    if(RiskPercent <= 0.0 || RiskPercent > 2.0 || DailyLossLimitPct <= 0.0 ||
       DailyLossLimitPct > 5.0 || StopATRMultiplier <= 0.0 || RewardRisk <= 0.0 ||
-      BreakoutLookback < 2)
+      BreakoutLookback < 2 || MaxTotalOpenPositions < 1 || MaxEntriesPerDay < 1)
    {
-      Print("SIGNAL.AI: invalid risk or strategy inputs. Risk must be >0 and <=2%; daily loss <=5%.");
+      Print("SIGNAL.AI: invalid inputs. Risk must be >0 and <=2%; daily loss <=5%; position/trade limits must be positive.");
       return INIT_PARAMETERS_INCORRECT;
    }
 
