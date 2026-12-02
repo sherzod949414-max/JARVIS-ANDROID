@@ -92,7 +92,7 @@ class SignalActivity : Activity() {
             setTextColor(Color.rgb(65, 211, 190))
         }
         val heading = TextView(this).apply {
-            text = "Signal scanner"
+            text = "SIGNAL.AI trading terminal"
             textSize = 27f; setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(Color.WHITE); setPadding(0, dp(8), 0, dp(4))
         }
@@ -101,7 +101,7 @@ class SignalActivity : Activity() {
             textSize = 13f; setTextColor(Color.rgb(158, 178, 200))
         }
         val pill = TextView(this).apply {
-            text = "●  MANUAL TRADING ONLY"
+            text = "●  MT5 EA + ANDROID MONITOR"
             textSize = 10f; letterSpacing = 0.06f
             setTextColor(Color.rgb(87, 220, 174))
             setPadding(dp(10), dp(8), dp(10), dp(8))
@@ -224,7 +224,7 @@ class SignalActivity : Activity() {
         content.addView(resultCard)
 
         val footer = TextView(this).apply {
-            text = "SIGNAL ONLY  •  ORDERLAR QO‘LDA OCHILADI  •  AUTO-TRADE YO‘Q"
+            text = "MT5 AUTO-TRADE EA VPS’DA ISHLAYDI  •  APK BILAN VPS ALOQASI HALI ULANMAGAN"
             textSize = 9f; gravity = Gravity.CENTER
             letterSpacing = 0.04f; setTextColor(Color.rgb(111, 132, 155))
             setPadding(0, dp(18), 0, dp(8))
@@ -306,9 +306,9 @@ class SignalActivity : Activity() {
             }
             runOnUiThread {
                 scanButton.isEnabled = true
-                output.text = "AMARKETS MT5 SIGNAL MONITOR\nTF: ${frame.first}\nKunlik equity pasayishi: %.2f%% (limit 5%%)\n\n".format(Locale.US, lossPct) +
+                output.text = "SIGNAL.AI MARKET SCANNER (Twelve Data feed)\nTF: ${frame.first}\nKunlik equity pasayishi: %.2f%% (limit 5%%)\n\n".format(Locale.US, lossPct) +
                     results.joinToString("\n\n") +
-                    "\n\nEslatma: narxlar tashqi Twelve Data manbasidan. AMarkets kotirovkasi bilan farq qilishi mumkin. Signal kafolat emas; order ochilmaydi."
+                    "\n\nEslatma: narxlar Twelve Data manbasidan; AMarkets MT5 kotirovkasidan farq qilishi mumkin. Bu skaner MT5 robotiga ulanmagan va order yubormaydi. Avtomatik savdo Windows VPS ichidagi MT5 EA orqali bajariladi."
             }
         }
     }
