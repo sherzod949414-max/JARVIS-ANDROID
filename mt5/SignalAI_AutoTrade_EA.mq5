@@ -210,7 +210,9 @@ void EvaluateClosedBar()
       return;
    }
 
-   if(DailyLossLimitReached() || CountOurOpenPositions() >= MaxTotalOpenPositions ||\n      CountOurEntriesToday() >= MaxEntriesPerDay || !SpreadIsAcceptable())\n      return;
+   if(DailyLossLimitReached() || CountOurOpenPositions() >= MaxTotalOpenPositions ||
+      CountOurEntriesToday() >= MaxEntriesPerDay || !SpreadIsAcceptable())
+      return;
 
    MqlRates rates[];
    ArraySetAsSeries(rates, true);
