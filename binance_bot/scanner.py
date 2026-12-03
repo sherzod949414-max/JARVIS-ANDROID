@@ -77,9 +77,9 @@ def rsi(values: list[float], period: int = 14) -> float:
     return 100 - (100 / (1 + rs))
 
 
-def analyze(symbol: str) -> Signal | None:
+def analyze(symbol: str, interval: str = INTERVAL) -> Signal | None:
     raw = api_get("/fapi/v1/klines", {
-        "symbol": symbol, "interval": INTERVAL, "limit": KLINE_LIMIT
+        "symbol": symbol, "interval": interval, "limit": KLINE_LIMIT
     })
     if len(raw) < 210:
         return None
@@ -118,7 +118,7 @@ def analyze(symbol: str) -> Signal | None:
         return None
     direction = 1 if side == "LONG" else -1
     return Signal(
-        symbol=symbol, side=side, interval=INTERVAL,
+        symbol=symbol, side=side, interval=interval,
         entry_reference=price, stop_loss_reference=stop,
         take_profit_1=price + direction * risk * 1.5,
         take_profit_2=price + direction * risk * 2.0,
@@ -145,11 +145,11 @@ def active_symbols() -> list[str]:
     return sorted(symbols)
 
 
-def scan_once() -> list[Signal]:
+def scan_once(interval: str = INTERVAL) -> list[Signal]:
     symbols = active_symbols()
     found: list[Signal] = []
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        jobs = {pool.submit(analyze, s): s for s in symbols}
+        jobs = {pool.submit(analyze, s, interval): s for s in symbols}
         for job in as_completed(jobs):
             try:
                 signal = job.result()
