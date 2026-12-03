@@ -85,13 +85,14 @@ def format_signal(signal: Signal) -> str:
     )
 
 
-def run_scan(announce_empty: bool = True):
+def run_scan(announce_empty: bool = True, interval: str | None = None):
     if scan_busy.is_set():
         return
     scan_busy.set()
     try:
         log.info("Starting market scan")
-        results = scan_once()
+        scan_interval = interval or os.getenv("INTERVAL", "15m")
+        results = scan_once(scan_interval)
         fresh: list[Signal] = []
         for signal in results:
             key = (signal.symbol, signal.side, signal.candle_close_time)
@@ -141,7 +142,8 @@ def handle_message(message: dict):
         send(int(chat_id),
              "🤖 <b>SIGNAL.AI ishga tushdi.</b>\n"
              "Binance USD-M Futures bozorini kuzataman va yangi signallarni yuboraman.\n\n"
-             "/scan — hozir skanerlash\n"
+             "/scan — hozir 15m skanerlash\n"
+             "/daily — 1D kunlik skanerlash\n"
              "/status — bot holati\n"
              "/stop — signal yuborishni to‘xtatish\n"
              "/help — buyruqlar\n\n"
@@ -153,6 +155,16 @@ def handle_message(message: dict):
         scan_active.set()
         send(int(chat_id), "🔎 Skanerlash boshlandi. Natijani shu yerga yuboraman.")
         threading.Thread(target=run_scan, kwargs={"announce_empty": True}, daemon=True).start()
+    elif command == "/daily":
+        with state_lock:
+            subscribers.add(int(chat_id))
+        scan_active.set()
+        send(int(chat_id), "📅 Binance Futures 1D kunlik skanerlash boshlandi.")
+        threading.Thread(
+            target=run_scan,
+            kwargs={"announce_empty": True, "interval": "1d"},
+            daemon=True,
+        ).start()
     elif command == "/status":
         status = "ishlayapti" if scan_active.is_set() else "to‘xtatilgan"
         busy = "Skanerlash ketmoqda." if scan_busy.is_set() else "Hozir skanerlash yo‘q."
