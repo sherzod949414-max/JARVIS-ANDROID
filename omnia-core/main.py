@@ -128,7 +128,7 @@ def capabilities():
       "principles":["extensible modules","specialist agents","local-first memory API",
        "model-provider adapter","approval-gated actions","diagnostics and auditability"],
       "agents":[{"id":k,"description":v} for k,v in AGENTS.items()],
-      "module_count":len(MODULES),"modules":MODULES}
+      "module_count":len(MODULES),"specialist_count":len(SPECIALISTS),"modules":MODULES}
 
 @app.get("/agents")
 def agents():
