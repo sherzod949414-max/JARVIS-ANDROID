@@ -188,7 +188,7 @@ async def chat(x:Chat):
     c=db()
     rows=c.execute("SELECT kind,content FROM memory ORDER BY id DESC LIMIT 15").fetchall()
     mem="\n".join(f"- [{r['kind']}] {r['content']}" for r in rows)
-    agent=x.agent if x.agent in AGENTS else "general"
+    agent=x.agent if x.agent in AGENTS or any(a["id"] == x.agent for a in SPECIALISTS) else "general"
     enabled={r["module_id"] for r in c.execute("SELECT module_id FROM enabled_modules")}
     selected=[m for m in x.module_ids if m in enabled]
     custom_rows=c.execute("SELECT id,name,description,agent FROM custom_modules WHERE id IN (%s)" % (",".join("?" for _ in selected) or "NULL"),selected).fetchall()
