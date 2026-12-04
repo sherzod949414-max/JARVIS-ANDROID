@@ -85,7 +85,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         actionButton(actions, "Sozlama", { configureApi() })
         root.addView(actions)
         val agentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actionButton(agentRow, "15 ta AI agent", ::chooseAgent)
+        actionButton(agentRow, "1 000 MUTAXASSIS", ::openSpecialists)
         root.addView(agentRow)
 
         val scroll = ScrollView(this).apply { setFillViewport(true) }
@@ -144,6 +144,96 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         askCore(text)
     }
 
+
+    private fun openSpecialists() {
+        if (apiBase.isBlank()) {
+            addMessage("OMNIA", "1 000 mutaxassis katalogini ko‘rish uchun Sozlama orqali OMNIA API serverini ulang.", false)
+            return
+        }
+        status.text = "MUTAXASSISLAR YUKLANMOQDA…"
+        runIo {
+            try {
+                val conn = (URL("$apiBase/agents?offset=0&limit=1000").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"; connectTimeout = 10000; readTimeout = 30000
+                }
+                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+                val raw = stream.bufferedReader().use { it.readText() }
+                if (conn.responseCode !in 200..299) throw Exception(raw.take(300))
+                val payload = JSONObject(raw)
+                val rows = payload.optJSONArray("agents") ?: throw Exception("Agentlar ro‘yxati topilmadi")
+                val items = ArrayList<JSONObject>()
+                val labels = ArrayList<String>()
+                for (i in 0 until rows.length()) {
+                    val item = rows.optJSONObject(i) ?: continue
+                    items.add(item)
+                    labels.add(item.optString("name", item.optString("id")) +
+                        "  •  " + item.optString("category"))
+                }
+                runOnUiThread {
+                    if (activityDestroyed) return@runOnUiThread
+                    status.text = "1 000 MUTAXASSIS • READY"
+                    val search = EditText(this).apply {
+                        hint = "Mutaxassis yoki soha bo‘yicha qidirish…"
+                        setSingleLine(true); setTextColor(white); setHintTextColor(Color.GRAY)
+                        setPadding(18, 14, 18, 14); setBackgroundColor(panel)
+                    }
+                    val list = ListView(this).apply {
+                        divider = android.graphics.drawable.ColorDrawable(Color.rgb(45, 60, 82))
+                        dividerHeight = 1
+                    }
+                    val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, ArrayList(labels))
+                    list.adapter = adapter
+                    val dialogContent = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(18, 8, 18, 8)
+                        setBackgroundColor(navy)
+                        addView(search)
+                        addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+                    }
+                    val dialog = android.app.AlertDialog.Builder(this)
+                        .setTitle("OMNIA • 1 000 MUTAXASSIS")
+                        .setView(dialogContent)
+                        .setNegativeButton("Yopish", null)
+                        .create()
+                    list.setOnItemClickListener { _, _, position, _ ->
+                        val selected = adapter.getItem(position) ?: return@setOnItemClickListener
+                        val found = items.firstOrNull {
+                            (it.optString("name", it.optString("id")) + "  •  " + it.optString("category")) == selected
+                        } ?: return@setOnItemClickListener
+                        selectedAgent = found.optString("id", "general")
+                        val name = found.optString("name", selectedAgent)
+                        status.text = "AGENT: " + name.uppercase(Locale.getDefault())
+                        addMessage("OMNIA • MUTAXASSIS", "$name tanlandi. Keyingi topshiriqingiz shu mutaxassisga yuboriladi.", false)
+                        dialog.dismiss()
+                    }
+                    search.addTextChangedListener(object : android.text.TextWatcher {
+                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                            val query = s?.toString()?.trim()?.lowercase(Locale.getDefault()).orEmpty()
+                            adapter.clear()
+                            items.forEach { item ->
+                                val label = item.optString("name", item.optString("id")) +
+                                    "  •  " + item.optString("category")
+                                if (query.isBlank() || label.lowercase(Locale.getDefault()).contains(query) ||
+                                    item.optString("description").lowercase(Locale.getDefault()).contains(query)) {
+                                    adapter.add(label)
+                                }
+                            }
+                            adapter.notifyDataSetChanged()
+                        }
+                        override fun afterTextChanged(s: android.text.Editable?) {}
+                    })
+                    dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+                    dialog.show()
+                    dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92).toInt(),
+                        (resources.displayMetrics.heightPixels * 0.82).toInt())
+                }
+            } catch (e: Exception) {
+                addMessage("OMNIA", "Mutaxassislar katalogini yuklashda xatolik: ${e.message}", false)
+                runOnUiThread { if (!activityDestroyed) status.text = "AGENT DIRECTORY OFFLINE" }
+            }
+        }
+    }
 
     private fun chooseAgent() {
         val names = arrayOf("Umumiy yordamchi","Ovoz va tarjimon","Xotira yordamchisi","Internet tadqiqotchisi","Telefon yordamchisi","Vazifa rejalashtiruvchi","Dasturchi","Biznes maslahatchi","Moliya tahlilchisi","Hujjat tahlilchisi","Kalendar rejalashtiruvchi","Tarjimon","Ijodiy yordamchi","Aloqa yordamchisi","Smart-home yordamchisi","Ko‘p agentli boshqaruvchi")
