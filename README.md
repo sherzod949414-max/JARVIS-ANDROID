@@ -2,28 +2,51 @@
 
 **OMNIA — Personal AI Platform for Android**
 
-An extensible Android AI assistant with a modular agent backend.
+An extensible Android AI assistant with a central agent backend and a growing specialist capability catalog.
 
-## Project identity
-- Product name: OMNIA
-- Android application label: OMNIA
-- Gradle project name: OMNIA
-- Backend service: OMNIA Unlimited Agent Core
+## Product architecture
 
-## Components
-- Android app: `app/`
-- AI backend: `omnia-core/`
-- Extensible capability catalog: `omnia-core/modules.py`
-- Backend setup: `OMNIA-CORE-README.md`
+- **OMNIA CORE** — central API, model-provider adapter, task planning and orchestration foundation.
+- **OMNIA BRAIN** — model-backed reasoning interface; currently uses a configured external model provider, not a separately trained foundation model.
+- **OMNIA MEMORY** — SQLite-backed memory API (deployment storage must be persistent for durable server-side memory).
+- **OMNIA COMMAND** — agent and task coordination foundation.
+- **OMNIA KNOWLEDGE** — knowledge and memory workflows.
+- **OMNIA SIMULATOR** — scenario and decision analysis.
+- **OMNIA AUTOPILOT** — approval-gated workflow planning; external actions are not executed unless an integration is implemented and approved.
+- **OMNIA GUARDIAN** — security, privacy and permission-aware design.
+- **OMNIA CYBER LAB** — defensive security and authorized testing only.
+- **OMNIA MODEL FACTORY** — provider/model adapter direction; model training is not currently performed.
+- **OMNIA OFFLINE AI** — local-model integration direction; offline inference is not yet implemented.
+
+## Capability catalog
+
+The backend currently exposes **94 declarative capability modules** across AI, research, cybersecurity, software engineering, business, finance, science, education, health information, legal document support, media, robotics, devices, automation and productivity.
+
+The catalog is extensible through the module API. A catalog entry describes a capability; it does not mean the external service, hardware integration or autonomous execution is already implemented. Each integration requires code, credentials where applicable, permission checks, tests and user approval.
+
+## Android app
+
+- Uzbek speech input and text-to-speech support (device language engine dependent).
+- Chat, task planning, memory view and web search.
+- Specialist agent selection.
+- Connects to the OMNIA backend using the API URL saved in app settings.
+
+## Backend setup
+
+See [OMNIA Core setup](OMNIA-CORE-README.md). Configure provider credentials as private server environment variables; never put API keys in the Android app or commit them.
 
 ## Build Android APK
-Run the GitHub Actions workflow **Build OMNIA APK** or build locally with:
+
+Run GitHub Actions workflow **Build OMNIA APK** or build locally with:
+
 ```bash
 gradle assembleDebug
 ```
 
-## Backend
-See [OMNIA Core setup](OMNIA-CORE-README.md). Configure provider credentials as private server environment variables; never place API keys in the Android app or commit them.
+## Current limitations
 
-## Important
-The modular catalog is an extensibility framework, not a claim that every listed integration is already implemented. External actions require their own connectors, permissions, testing and user approval. The backend currently connects to a configured model provider; it is not a separately trained foundation model.
+- The configured provider model is not an independently trained OMNIA foundation model.
+- Offline local-model inference is not yet implemented.
+- Android device control, email, calendar, robotics, smart-home and cloud integrations require separate connectors and explicit permissions.
+- The module catalog is not a claim that all 94 capabilities are fully operational.
+- High-impact actions must remain approval-gated and auditable.
