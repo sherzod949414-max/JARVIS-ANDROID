@@ -34,7 +34,7 @@ Never put provider API keys in the Android app or chat. Configure them as privat
 - `GET /ecosystem/runs` — view saved orchestration history
 - `GET /capabilities`, `GET /agents`
 - `POST /knowledge/{agent_id}/research` — search the web and save source-attributed discovery results for that specialist
-- `POST /knowledge/{agent_id}/openalex` — import CC-BY open-access scholarly works using `{"query":"...","limit":8}`
+- `POST /knowledge/{agent_id}/openalex` — import CC-BY open-access scholarly works using `{"query":"...","limit":8}`; Android exposes this as the **OCHIQ BILIM** action after a specialist is selected
 - `GET /knowledge/{agent_id}` — retrieve that specialist's saved knowledge records
 - `GET /modules`, `POST /modules` (register a custom module), `POST /modules/{module_id}/enable`, `DELETE /modules/{module_id}`
 - `POST /chat` — message, agent, remember, optional enabled module IDs
