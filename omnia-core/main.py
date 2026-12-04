@@ -145,13 +145,17 @@ async def call_provider(messages, provider):
     return r.json()["choices"][0]["message"]["content"]
 
 async def model(messages):
+    """Use configured providers in order; fall back when one provider is unavailable."""
     providers = provider_configs()
     if not providers:
         raise HTTPException(503, "AI_API_KEY serverda sozlanmagan")
-    try:
-        return await call_provider(messages, providers[0])
-    except Exception as exc:
-        raise HTTPException(502, "AI provider error: " + str(exc)[:180])
+    failures = []
+    for provider in providers:
+        try:
+            return await call_provider(messages, provider)
+        except Exception as exc:
+            failures.append(provider["name"] + ": " + str(exc)[:120])
+    raise HTTPException(502, "All configured AI providers failed: " + "; ".join(failures)[:500])
 
 
 
@@ -170,7 +174,11 @@ async def multi_model_consult(request: MultiModelRequest):
     available = provider_configs()
     if not available:
         raise HTTPException(503, "No AI providers configured")
-    requested = set(request.provider_names)
+    requested = list(dict.fromkeys(request.provider_names))
+    known_names = {p["name"] for p in available}
+    unknown = [name for name in requested if name not in known_names]
+    if unknown:
+        raise HTTPException(400, "Unknown provider names: " + ", ".join(unknown))
     selected = [p for p in available if not requested or p["name"] in requested]
     if len(selected) < 2:
         raise HTTPException(400, "At least two configured providers are required")
