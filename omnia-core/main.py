@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 import httpx
 from modules import MODULES
+from specialists import SPECIALISTS
 
 DB = os.getenv("OMNIA_DB", "omnia_memory.sqlite3")
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.openai.com/v1")
@@ -131,8 +132,17 @@ def capabilities():
       "module_count":len(MODULES),"specialist_count":len(SPECIALISTS),"modules":MODULES}
 
 @app.get("/agents")
-def agents():
-    return [{"id":k,"description":v} for k,v in AGENTS.items()]
+def agents(q: Optional[str]=None, category: Optional[str]=None, offset: int=0, limit: int=100):
+    """Paginated directory of 1,000 specialist profiles plus core agents."""
+    limit=max(1,min(limit,1000)); offset=max(0,offset)
+    rows=[{**item,"type":"specialist"} for item in SPECIALISTS]
+    rows += [{"id":k,"name":k.replace("_"," ").title(),"category":"Core","description":v,"type":"core"} for k,v in AGENTS.items()]
+    if q:
+        needle=q.casefold()
+        rows=[r for r in rows if needle in (r["id"]+" "+r["name"]+" "+r["description"]).casefold()]
+    if category:
+        rows=[r for r in rows if r["category"].casefold()==category.casefold()]
+    return {"total":len(rows),"offset":offset,"limit":limit,"agents":rows[offset:offset+limit]}
 
 @app.get("/modules")
 def get_modules():
@@ -149,7 +159,7 @@ def create_module(x:ModuleCreate):
     c=db()
     if x.id in {m["id"] for m in MODULES} or c.execute("SELECT 1 FROM custom_modules WHERE id=?",(x.id,)).fetchone():
         raise HTTPException(409,"Module ID already exists")
-    agent=x.agent if x.agent in AGENTS else "general"
+    agent=x.agent if x.agent in AGENTS or any(a["id"] == x.agent for a in SPECIALISTS) else "general"
     c.execute("INSERT INTO custom_modules(id,name,category,description,agent,created) VALUES(?,?,?,?,?,?)",
       (x.id,x.name.strip(),x.category.strip(),x.description.strip(),agent,time.time()))
     c.commit()
