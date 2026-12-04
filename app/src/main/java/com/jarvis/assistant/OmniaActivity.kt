@@ -150,7 +150,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             addMessage("OMNIA", "1 000 mutaxassis katalogini ko‘rish uchun Sozlama orqali OMNIA API serverini ulang.", false)
             return
         }
-        status.text = "MUTAXASSISLAR YUKLANMOQDA…"
+        runOnUiThread { if (!activityDestroyed) status.text = "MUTAXASSISLAR YUKLANMOQDA…" }
         runIo {
             try {
                 val conn = (URL("$apiBase/agents?offset=0&limit=1000").openConnection() as HttpURLConnection).apply {
