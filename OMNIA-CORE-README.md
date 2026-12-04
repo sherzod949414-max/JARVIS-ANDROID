@@ -1,16 +1,18 @@
-# OMNIA Agent Core (early backend)
+# OMNIA Unlimited Agent Core
 
-This folder adds a first backend foundation to the Android assistant repository.
+Extensible FastAPI backend for the OMNIA Android assistant.
 
 ## Included
-- OpenAI-compatible chat adapter
-- SQLite long-term notes/conversation memory
-- Memory search and deletion endpoints
-- Goal-to-plan endpoint that creates tracked jobs
-- Job status and event history
-- Safety rules requiring explicit approval for consequential external actions
+- OpenAI-compatible model adapter (provider URL, model and API key configured server-side)
+- 25 specialist agents and 30 declarative capability modules
+- Module enable/disable registry; modules do not execute arbitrary downloaded code
+- SQLite long-term memory, search and deletion
+- Plan/job tracking with event history
+- Health and diagnostics endpoints
+- Public web-search snippets via DuckDuckGo HTML
+- Approval gates for consequential actions and defensive-only cybersecurity policy
 
-## Run on a server
+## Run
 ```bash
 cd omnia-core
 python -m venv .venv
@@ -19,22 +21,19 @@ pip install -r requirements.txt
 export AI_API_KEY="your-server-side-secret"
 uvicorn main:app --host 0.0.0.0 --port 8000
 ```
-
-Then inspect `/docs` and `/health`.
+Never put provider API keys in the Android app or chat. Configure them as private server environment variables.
 
 ## API
-- `GET /health`
-- `POST /chat` — `{"message":"...", "remember":false}`
-- `POST /memory` — `{"content":"...", "kind":"note"}`
-- `GET /memory?q=...`
-- `DELETE /memory/{id}`
-- `POST /plan` — `{"title":"..."}`
-- `GET /jobs`
-- `PATCH /jobs/{id}` — `{"status":"in_progress","result":"..."}`
-- `GET /jobs/{id}/events`
+- `GET /health`, `GET /diagnostics`
+- `GET /capabilities`, `GET /agents`
+- `GET /modules`, `POST /modules/{module_id}/enable`, `DELETE /modules/{module_id}`
+- `POST /chat` — message, agent, remember, optional enabled module IDs
+- `POST /memory`, `GET /memory`, `DELETE /memory/{id}`
+- `POST /plan`, `GET /jobs`, `PATCH /jobs/{id}`, `GET /jobs/{id}/events`
+- `GET /search?q=...`
 
-## Important limits
-This is source code, not a deployed server or an APK. An operator must configure a server and
-provider credentials. The planner creates plans and records job state; it does not autonomously
-perform external actions. Android integration, authentication, tool execution, browsing,
-speech, and release APK automation remain future work. Keep API keys on the server only.
+## Honest limits
+This is an extensible application architecture, not an independently trained foundation model.
+It does not train model weights, execute arbitrary plugins, or autonomously control external accounts/devices.
+Each external integration needs its own implementation, permissions and explicit user approval.
+For persistent production memory, configure durable storage; default local SQLite storage may be ephemeral on some hosting plans.
