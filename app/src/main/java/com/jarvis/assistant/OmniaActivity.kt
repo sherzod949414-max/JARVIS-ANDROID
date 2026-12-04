@@ -203,7 +203,8 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                         selectedAgent = found.optString("id", "general")
                         val name = found.optString("name", selectedAgent)
                         status.text = "AGENT: " + name.uppercase(Locale.getDefault())
-                        addMessage("OMNIA • MUTAXASSIS", "$name tanlandi. Keyingi topshiriqingiz shu mutaxassisga yuboriladi.", false)
+                        addMessage("OMNIA • MUTAXASSIS", "$name tanlandi. Uning alohida bilim bazasi uchun internet tadqiqoti boshlanmoqda.", false)
+                        researchSpecialist(selectedAgent, name)
                         dialog.dismiss()
                     }
                     search.addTextChangedListener(object : android.text.TextWatcher {
@@ -231,6 +232,29 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             } catch (e: Exception) {
                 addMessage("OMNIA", "Mutaxassislar katalogini yuklashda xatolik: ${e.message}", false)
                 runOnUiThread { if (!activityDestroyed) status.text = "AGENT DIRECTORY OFFLINE" }
+            }
+        }
+    }
+
+    private fun researchSpecialist(agentId: String, name: String) {
+        runIo {
+            try {
+                val conn = (URL("$apiBase/knowledge/$agentId/research").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"; connectTimeout = 10000; readTimeout = 45000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                conn.outputStream.use { it.write(JSONObject().put("limit", 8).toString().toByteArray(Charsets.UTF_8)) }
+                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+                val raw = stream.bufferedReader().use { it.readText() }
+                if (conn.responseCode !in 200..299) throw Exception(raw.take(300))
+                val result = JSONObject(raw)
+                val found = result.optInt("found")
+                addMessage("OMNIA • BILIM BAZASI", "$name uchun internetdan $found ta manba topildi va alohida bazaga saqlandi. Manbalar keyingi suhbatlarda mutaxassis kontekstiga qo‘shiladi.", false)
+                runOnUiThread { if (!activityDestroyed) status.text = "AGENT READY • $found SOURCES" }
+            } catch (e: Exception) {
+                addMessage("OMNIA • BILIM BAZASI", "$name uchun internet tadqiqoti bajarilmadi: ${e.message}. Mutaxassis ishlashda davom etadi, lekin bilim bazasi hozircha yangilanmadi.", false)
+                runOnUiThread { if (!activityDestroyed) status.text = "AGENT READY • RESEARCH RETRY NEEDED" }
             }
         }
     }
