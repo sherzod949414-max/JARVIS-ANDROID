@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 import httpx
 from modules import MODULES
 from specialists import SPECIALISTS
+from knowledge import parse_search_results, research_query
 
 DB = os.getenv("OMNIA_DB", "omnia_memory.sqlite3")
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.openai.com/v1")
@@ -24,6 +25,7 @@ def db():
     CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, job_id INTEGER, created REAL, event TEXT);
     CREATE TABLE IF NOT EXISTS enabled_modules(module_id TEXT PRIMARY KEY, enabled REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS custom_modules(id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL, agent TEXT NOT NULL, created REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS specialist_knowledge(id INTEGER PRIMARY KEY, agent_id TEXT NOT NULL, title TEXT NOT NULL, url TEXT NOT NULL, snippet TEXT NOT NULL, source TEXT NOT NULL, created REAL NOT NULL, UNIQUE(agent_id,url));
     """)
     return c
 
@@ -61,6 +63,10 @@ class Chat(BaseModel):
     remember: bool = False
     agent: str = "general"
     module_ids: list[str] = Field(default_factory=list, max_length=12)
+
+class KnowledgeResearch(BaseModel):
+    query: str = Field(default="", max_length=500)
+    limit: int = Field(default=8, ge=1, le=10)
 
 class Note(BaseModel):
     content: str = Field(min_length=1, max_length=12000)
@@ -144,6 +150,38 @@ def agents(q: Optional[str]=None, category: Optional[str]=None, offset: int=0, l
         rows=[r for r in rows if r["category"].casefold()==category.casefold()]
     return {"total":len(rows),"offset":offset,"limit":limit,"agents":rows[offset:offset+limit]}
 
+
+@app.get("/knowledge/{agent_id}")
+def get_specialist_knowledge(agent_id: str, limit: int = 30):
+    specialist = next((a for a in SPECIALISTS if a["id"] == agent_id), None)
+    if not specialist:
+        raise HTTPException(404, "Unknown specialist")
+    c = db(); limit = max(1, min(limit, 100))
+    rows = c.execute("SELECT title,url,snippet,source,created FROM specialist_knowledge WHERE agent_id=? ORDER BY created DESC LIMIT ?", (agent_id, limit)).fetchall()
+    total = c.execute("SELECT COUNT(*) n FROM specialist_knowledge WHERE agent_id=?", (agent_id,)).fetchone()["n"]
+    return {"agent_id": agent_id, "specialist": specialist["name"], "total_saved": total, "items": [dict(r) for r in rows]}
+
+@app.post("/knowledge/{agent_id}/research")
+async def research_specialist(agent_id: str, request: KnowledgeResearch):
+    specialist = next((a for a in SPECIALISTS if a["id"] == agent_id), None)
+    if not specialist:
+        raise HTTPException(404, "Unknown specialist")
+    query = research_query(specialist, request.query or None)
+    try:
+        async with httpx.AsyncClient(timeout=25, follow_redirects=True, headers={"User-Agent":"OMNIA-Research/1.0"}) as client:
+            response = await client.get("https://html.duckduckgo.com/html/", params={"q": query})
+            response.raise_for_status()
+        results = parse_search_results(response.text, request.limit)
+    except Exception as exc:
+        raise HTTPException(502, "Research search failed: " + str(exc)[:180])
+    c = db(); now = time.time(); saved = 0
+    for item in results:
+        c.execute("INSERT INTO specialist_knowledge(agent_id,title,url,snippet,source,created) VALUES(?,?,?,?,?,?) ON CONFLICT(agent_id,url) DO UPDATE SET title=excluded.title,snippet=excluded.snippet,source=excluded.source,created=excluded.created",
+          (agent_id, item["title"], item["url"], item["snippet"], "DuckDuckGo search result; verify original page", now))
+        saved += 1
+    c.commit()
+    return {"agent_id":agent_id,"query":query,"found":len(results),"saved":saved,"items":results,"notice":"Search snippets are discovery leads, not verified facts. Check each original source, date and license before relying on or copying its full text."}
+
 @app.get("/modules")
 def get_modules():
     c=db()
@@ -194,8 +232,12 @@ async def chat(x:Chat):
     custom_rows=c.execute("SELECT id,name,description,agent FROM custom_modules WHERE id IN (%s)" % (",".join("?" for _ in selected) or "NULL"),selected).fetchall()
     custom_context="\n".join(f"- {r['name']}: {r['description']}" for r in custom_rows)
     module_context=("\nEnabled user-selected modules: "+", ".join(selected)+("\nModule capabilities:\n"+custom_context if custom_context else "")) if selected else ""
+    specialist = next((a for a in SPECIALISTS if a["id"] == agent), None)
+    knowledge_rows = c.execute("SELECT title,url,snippet FROM specialist_knowledge WHERE agent_id=? ORDER BY created DESC LIMIT 8", (agent,)).fetchall() if specialist else []
+    knowledge_context = "\nSpecialist saved web research (leads; verify dates and source reliability):\n" + "\n".join(f"- {r['title']}: {r['snippet']} [Source: {r['url']}]" for r in knowledge_rows) if knowledge_rows else ""
+    specialist_prompt = (specialist["description"] + " Domain: " + specialist["domain"] + ". Role: " + specialist["role"] + ".") if specialist else AGENTS.get(agent, AGENTS["general"])
     answer=await model([
-      {"role":"system","content":SYSTEM+"\nActive specialist: "+next((a["description"] for a in SPECIALISTS if a["id"] == agent), AGENTS.get(agent, AGENTS["general"]))+module_context+("\nRelevant memory:\n"+mem if mem else "")},
+      {"role":"system","content":SYSTEM+"\nActive specialist: "+specialist_prompt+knowledge_context+module_context+("\nRelevant memory:\n"+mem if mem else "")},
       {"role":"user","content":x.message}])
     if x.remember:
         c.execute("INSERT INTO memory(created,kind,content) VALUES(?,?,?)",
