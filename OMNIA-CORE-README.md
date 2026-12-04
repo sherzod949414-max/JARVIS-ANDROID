@@ -4,7 +4,9 @@ Extensible FastAPI backend for the OMNIA Android assistant.
 
 ## Included
 - OpenAI-compatible model adapter (provider URL, model and API key configured server-side)
-- 25 specialist agents and 30 declarative capability modules
+- 1,000 specialist role profiles across 50 domains (profiles share the configured model; they are not separately trained models)
+- Separate SQLite knowledge records per specialist, with source URL, snippet and collection timestamp
+- On-selection web research: searches for the chosen specialist and saves up to 8 discovery results; saved sources are added to that specialist's chat context
 - Dynamic module registry: add custom capability modules through `POST /modules`; catalog persists in SQLite
 - Module enable/disable registry; modules are declarative and do not execute arbitrary downloaded code
 - SQLite long-term memory, search and deletion
@@ -27,11 +29,16 @@ Never put provider API keys in the Android app or chat. Configure them as privat
 ## API
 - `GET /health`, `GET /diagnostics`
 - `GET /capabilities`, `GET /agents`
+- `POST /knowledge/{agent_id}/research` — search the web and save source-attributed discovery results for that specialist
+- `GET /knowledge/{agent_id}` — retrieve that specialist's saved knowledge records
 - `GET /modules`, `POST /modules` (register a custom module), `POST /modules/{module_id}/enable`, `DELETE /modules/{module_id}`
 - `POST /chat` — message, agent, remember, optional enabled module IDs
 - `POST /memory`, `GET /memory`, `DELETE /memory/{id}`
 - `POST /plan`, `GET /jobs`, `PATCH /jobs/{id}`, `GET /jobs/{id}/events`
 - `GET /search?q=...`
+
+## Knowledge collection limits
+Web search results are discovery leads, not a complete or verified knowledge corpus. The current Android flow researches a specialist when the user selects it; it does not preload the entire internet or crawl all 1,000 specialists in one batch. Review original pages, publication dates, source quality and reuse licenses before relying on or copying full text. The system stores titles, URLs and short search snippets, not entire copyrighted books or websites. Search requires the deployed backend to have internet access.
 
 ## Honest limits
 This is an extensible application architecture, not an independently trained foundation model.
