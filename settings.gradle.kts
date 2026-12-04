@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "YARASHBEK"
+rootProject.name = "OMNIA"
 include(":app")
