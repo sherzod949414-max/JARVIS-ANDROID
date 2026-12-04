@@ -5,7 +5,8 @@ Extensible FastAPI backend for the OMNIA Android assistant.
 ## Included
 - OpenAI-compatible model adapter (provider URL, model and API key configured server-side)
 - 25 specialist agents and 30 declarative capability modules
-- Module enable/disable registry; modules do not execute arbitrary downloaded code
+- Dynamic module registry: add custom capability modules through `POST /modules`; catalog persists in SQLite
+- Module enable/disable registry; modules are declarative and do not execute arbitrary downloaded code
 - SQLite long-term memory, search and deletion
 - Plan/job tracking with event history
 - Health and diagnostics endpoints
@@ -26,7 +27,7 @@ Never put provider API keys in the Android app or chat. Configure them as privat
 ## API
 - `GET /health`, `GET /diagnostics`
 - `GET /capabilities`, `GET /agents`
-- `GET /modules`, `POST /modules/{module_id}/enable`, `DELETE /modules/{module_id}`
+- `GET /modules`, `POST /modules` (register a custom module), `POST /modules/{module_id}/enable`, `DELETE /modules/{module_id}`
 - `POST /chat` — message, agent, remember, optional enabled module IDs
 - `POST /memory`, `GET /memory`, `DELETE /memory/{id}`
 - `POST /plan`, `GET /jobs`, `PATCH /jobs/{id}`, `GET /jobs/{id}/events`
