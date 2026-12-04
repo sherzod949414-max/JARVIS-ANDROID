@@ -90,6 +90,9 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         actionButton(agentRow, "EKO TIZIM", ::openEcosystem)
         actionButton(agentRow, "OCHIQ BILIM", ::importOpenKnowledge)
         root.addView(agentRow)
+        val modelRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actionButton(modelRow, "KO‘P MODEL TAHLILI", ::openMultiModel)
+        root.addView(modelRow)
 
         val scroll = ScrollView(this).apply { setFillViewport(true) }
         feed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 8, 0, 8) }
@@ -295,6 +298,97 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                 }
             }.show()
+    }
+
+    private fun openMultiModel() {
+        if (apiBase.isBlank()) {
+            addMessage("OMNIA • KO‘P MODEL", "Avval Sozlama orqali OMNIA backend serverini ulang.", false)
+            return
+        }
+        runOnUiThread { if (!activityDestroyed) status.text = "AI MODELLAR ANIQLANMOQDA…" }
+        runIo {
+            try {
+                val modelsConn = (URL("$apiBase/models").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"; connectTimeout = 10000; readTimeout = 20000
+                }
+                val modelsStream = if (modelsConn.responseCode in 200..299) modelsConn.inputStream else modelsConn.errorStream
+                val modelsRaw = modelsStream.bufferedReader().use { it.readText() }
+                if (modelsConn.responseCode !in 200..299) throw Exception(modelsRaw.take(250))
+                val providers = JSONObject(modelsRaw).optJSONArray("providers") ?: org.json.JSONArray()
+                if (providers.length() < 2) {
+                    addMessage("OMNIA • KO‘P MODEL", "Kamida 2 ta AI provayder serverda sozlanishi kerak. AI kalitlarini Android ilovasiga emas, backend server muhitiga joylashtiring.", false)
+                    runOnUiThread { if (!activityDestroyed) status.text = "2+ PROVIDERS REQUIRED" }
+                    return@runIo
+                }
+                val names = ArrayList<String>()
+                for (i in 0 until providers.length()) {
+                    val p = providers.optJSONObject(i) ?: continue
+                    names.add(p.optString("name") + " • " + p.optString("model"))
+                }
+                runOnUiThread {
+                    if (activityDestroyed) return@runOnUiThread
+                    val promptField = EditText(this).apply {
+                        hint = "Modellarga beriladigan savol yoki vazifa"
+                        setText(input.text.toString().trim().ifBlank { prefs.getString("last_prompt", "") ?: "" })
+                        setTextColor(white); setHintTextColor(Color.GRAY)
+                    }
+                    val selected = BooleanArray(names.size) { true }
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Parallel AI tahlili • ${names.size} provayder")
+                        .setMultiChoiceItems(names.toTypedArray(), selected) { _, which, checked -> selected[which] = checked }
+                        .setView(promptField)
+                        .setNegativeButton("Bekor qilish", null)
+                        .setPositiveButton("Taqqoslab tahlil qilish") { _, _ ->
+                            val prompt = promptField.text.toString().trim()
+                            val chosen = org.json.JSONArray()
+                            names.forEachIndexed { index, label ->
+                                if (selected[index]) chosen.put(label.substringBefore(" • "))
+                            }
+                            if (prompt.length < 3 || chosen.length() < 2) {
+                                addMessage("OMNIA • KO‘P MODEL", "Kamida 2 ta model va 3 belgidan uzun topshiriq tanlang.", false)
+                                return@setPositiveButton
+                            }
+                            runIo {
+                                try {
+                                    runOnUiThread { if (!activityDestroyed) status.text = "MODELLAR PARALLEL ISHLAMOQDA…" }
+                                    val conn = (URL("$apiBase/multi-model").openConnection() as HttpURLConnection).apply {
+                                        requestMethod = "POST"; connectTimeout = 10000; readTimeout = 100000
+                                        doOutput = true; setRequestProperty("Content-Type", "application/json")
+                                    }
+                                    val body = JSONObject().put("prompt", prompt).put("provider_names", chosen).toString()
+                                    conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                                    val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+                                    val raw = stream.bufferedReader().use { it.readText() }
+                                    if (conn.responseCode !in 200..299) throw Exception(raw.take(350))
+                                    val data = JSONObject(raw)
+                                    val results = data.optJSONArray("results") ?: org.json.JSONArray()
+                                    val report = buildString {
+                                        append("Muvaffaqiyatli javoblar: ").append(data.optInt("successful"))
+                                            .append("/").append(results.length()).append("\\n")
+                                        for (i in 0 until results.length()) {
+                                            val item = results.optJSONObject(i) ?: continue
+                                            append("\\n— ").append(item.optString("provider"))
+                                                .append(" / ").append(item.optString("model"))
+                                                .append(" [").append(item.optString("status")).append("]\\n")
+                                            append(item.optString("answer", item.optString("error", "Javob yo‘q")))
+                                                .append("\\n")
+                                        }
+                                        append("\\nESLATMA: Modellarning javoblari mustaqil AI fikrlari; tasdiqlangan fakt emas. Manbalarni alohida tekshiring.")
+                                    }
+                                    addMessage("OMNIA • PARALLEL AI", report, false)
+                                    runOnUiThread { if (!activityDestroyed) status.text = "MULTI-MODEL • READY" }
+                                } catch (e: Exception) {
+                                    addMessage("OMNIA • KO‘P MODEL", "Parallel tahlil xatosi: " + e.message, false)
+                                    runOnUiThread { if (!activityDestroyed) status.text = "MULTI-MODEL ERROR" }
+                                }
+                            }
+                        }.show()
+                }
+            } catch (e: Exception) {
+                addMessage("OMNIA • KO‘P MODEL", "AI provayderlarini aniqlashda xatolik: " + e.message, false)
+                runOnUiThread { if (!activityDestroyed) status.text = "MODEL DISCOVERY FAILED" }
+            }
+        }
     }
 
     private fun openEcosystem() {
