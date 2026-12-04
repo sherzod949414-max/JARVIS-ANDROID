@@ -5,13 +5,13 @@ from pydantic import BaseModel, Field
 import httpx
 from modules import MODULES
 from specialists import SPECIALISTS
-from knowledge import parse_search_results, research_query
+from knowledge import parse_search_results, research_query, openalex_record_to_knowledge
 
 DB = os.getenv("OMNIA_DB", "omnia_memory.sqlite3")
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.openai.com/v1")
 AI_API_KEY = os.getenv("AI_API_KEY", "")
 AI_MODEL = os.getenv("AI_MODEL", "gpt-4.1")
-APP_VERSION = "0.7.0"
+APP_VERSION = "0.8.0"
 
 app = FastAPI(title="OMNIA Unlimited Agent Core", version=APP_VERSION)
 
@@ -68,6 +68,10 @@ class Chat(BaseModel):
 class OrchestrateRequest(BaseModel):
     task: str = Field(min_length=5, max_length=12000)
     specialist_ids: list[str] = Field(min_length=2, max_length=4)
+
+class OpenKnowledgeRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=300)
+    limit: int = Field(default=8, ge=1, le=10)
 
 class KnowledgeResearch(BaseModel):
     query: str = Field(default="", max_length=500)
@@ -212,6 +216,41 @@ def agents(q: Optional[str]=None, category: Optional[str]=None, offset: int=0, l
         rows=[r for r in rows if r["category"].casefold()==category.casefold()]
     return {"total":len(rows),"offset":offset,"limit":limit,"agents":rows[offset:offset+limit]}
 
+
+
+@app.post("/knowledge/{agent_id}/openalex")
+async def learn_from_openalex(agent_id: str, request: OpenKnowledgeRequest):
+    """Import attributed CC-BY open-access research records into one specialist's knowledge base."""
+    specialist = next((a for a in SPECIALISTS if a["id"] == agent_id), None)
+    if not specialist:
+        raise HTTPException(404, "Unknown specialist")
+    try:
+        async with httpx.AsyncClient(timeout=35, follow_redirects=True,
+            headers={"User-Agent":"OMNIA-OpenKnowledge/1.0 (mailto:contact@omnia.invalid)"}) as client:
+            response = await client.get("https://api.openalex.org/works", params={
+                "search": request.query,
+                "filter": "is_oa:true,primary_location.license:cc-by",
+                "select": "id,doi,title,publication_year,authorships,primary_location,abstract_inverted_index",
+                "per_page": request.limit
+            })
+            response.raise_for_status()
+            payload = response.json()
+    except Exception as exc:
+        raise HTTPException(502, "OpenAlex research failed: " + str(exc)[:180])
+    works = payload.get("results", [])
+    records = [record for record in (openalex_record_to_knowledge(w) for w in works) if record]
+    c = db(); now = time.time(); saved = 0
+    for item in records:
+        c.execute("""INSERT INTO specialist_knowledge(agent_id,title,url,snippet,source,created)
+            VALUES(?,?,?,?,?,?) ON CONFLICT(agent_id,url) DO UPDATE SET
+            title=excluded.title,snippet=excluded.snippet,source=excluded.source,created=excluded.created""",
+            (agent_id,item["title"],item["url"],item["snippet"],item["source"],now))
+        saved += 1
+    c.commit()
+    return {"agent_id":agent_id,"specialist":specialist["name"],"query":request.query,
+        "found":len(works),"eligible_cc_by":len(records),"saved":saved,"items":records,
+        "source":"OpenAlex","license_policy":"Only CC-BY primary open-access records are imported; author and source attribution are retained.",
+        "notice":"This adds sourced reference knowledge to OMNIA's database. It does not train or change the underlying model weights."}
 
 @app.get("/knowledge/{agent_id}")
 def get_specialist_knowledge(agent_id: str, limit: int = 30):
