@@ -1,4 +1,4 @@
-import os, json, sqlite3, time, re
+import os, json, sqlite3, time, re, asyncio
 from typing import Optional
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -11,7 +11,7 @@ DB = os.getenv("OMNIA_DB", "omnia_memory.sqlite3")
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.openai.com/v1")
 AI_API_KEY = os.getenv("AI_API_KEY", "")
 AI_MODEL = os.getenv("AI_MODEL", "gpt-4.1")
-APP_VERSION = "0.6.0"
+APP_VERSION = "0.7.0"
 
 app = FastAPI(title="OMNIA Unlimited Agent Core", version=APP_VERSION)
 
@@ -26,6 +26,7 @@ def db():
     CREATE TABLE IF NOT EXISTS enabled_modules(module_id TEXT PRIMARY KEY, enabled REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS custom_modules(id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL, agent TEXT NOT NULL, created REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS specialist_knowledge(id INTEGER PRIMARY KEY, agent_id TEXT NOT NULL, title TEXT NOT NULL, url TEXT NOT NULL, snippet TEXT NOT NULL, source TEXT NOT NULL, created REAL NOT NULL, UNIQUE(agent_id,url));
+    CREATE TABLE IF NOT EXISTS ecosystem_runs(id INTEGER PRIMARY KEY, created REAL NOT NULL, task TEXT NOT NULL, specialists TEXT NOT NULL, result TEXT NOT NULL);
     """)
     return c
 
@@ -63,6 +64,10 @@ class Chat(BaseModel):
     remember: bool = False
     agent: str = "general"
     module_ids: list[str] = Field(default_factory=list, max_length=12)
+
+class OrchestrateRequest(BaseModel):
+    task: str = Field(min_length=5, max_length=12000)
+    specialist_ids: list[str] = Field(min_length=2, max_length=4)
 
 class KnowledgeResearch(BaseModel):
     query: str = Field(default="", max_length=500)
@@ -109,6 +114,63 @@ async def model(messages):
     if r.status_code >= 400:
         raise HTTPException(502, "AI provider error: " + r.text[:300])
     return r.json()["choices"][0]["message"]["content"]
+
+
+@app.get("/ecosystem")
+def ecosystem():
+    c = db()
+    enabled = c.execute("SELECT COUNT(*) n FROM enabled_modules").fetchone()["n"]
+    knowledge_agents = c.execute("SELECT COUNT(DISTINCT agent_id) n FROM specialist_knowledge").fetchone()["n"]
+    knowledge_items = c.execute("SELECT COUNT(*) n FROM specialist_knowledge").fetchone()["n"]
+    return {
+        "name": "OMNIA ULTRA", "version": APP_VERSION, "status": "operational" if AI_API_KEY else "awaiting_ai_configuration",
+        "core_agents": len(AGENTS), "specialists": len(SPECIALISTS), "modules_available": len(MODULES),
+        "modules_enabled": enabled, "specialists_with_knowledge": knowledge_agents,
+        "knowledge_sources_saved": knowledge_items, "memory": "SQLite", "orchestration": "multi-specialist model workflow",
+        "integrations": {"ai_provider": bool(AI_API_KEY), "web_research": True, "android_client": True},
+        "safety": ["approval required for external/high-impact actions", "cybersecurity limited to authorized defensive work"],
+    }
+
+@app.post("/orchestrate")
+async def orchestrate(x: OrchestrateRequest):
+    unique_ids = list(dict.fromkeys(x.specialist_ids))
+    if len(unique_ids) < 2:
+        raise HTTPException(400, "Choose at least two different specialists")
+    profiles = {a["id"]: a for a in SPECIALISTS}
+    unknown = [sid for sid in unique_ids if sid not in profiles]
+    if unknown:
+        raise HTTPException(404, "Unknown specialist IDs: " + ", ".join(unknown))
+    async def consult(sid):
+        profile = profiles[sid]
+        c = db()
+        rows = c.execute("SELECT title,url,snippet FROM specialist_knowledge WHERE agent_id=? ORDER BY created DESC LIMIT 5", (sid,)).fetchall()
+        source_context = "\n".join(f"- {r['title']}: {r['snippet']} ({r['url']})" for r in rows)
+        return sid, await model([
+            {"role":"system","content":SYSTEM+"\nYou are acting as "+profile["name"]+". Domain: "+profile["domain"]+". Role: "+profile["role"]+". Give an independent, practical analysis. State assumptions, risks and evidence gaps. Do not claim actions were executed.\nSaved source leads:\n"+source_context},
+            {"role":"user","content":x.task}
+        ])
+    try:
+        consultations = await asyncio.gather(*(consult(sid) for sid in unique_ids))
+        reports = [{"specialist_id":sid,"specialist":profiles[sid]["name"],"analysis":answer} for sid,answer in consultations]
+        synthesis = await model([
+            {"role":"system","content":SYSTEM+"\nYou are the OMNIA orchestration lead. Synthesize specialist reports: identify consensus, disagreements, actionable next steps, risks and what requires user approval. Clearly separate verified facts from assumptions."},
+            {"role":"user","content":"TASK:\n"+x.task+"\n\nSPECIALIST REPORTS:\n"+json.dumps(reports,ensure_ascii=False)}
+        ])
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(502, "Orchestration failed: "+str(exc)[:250])
+    c = db(); now = time.time()
+    cur = c.execute("INSERT INTO ecosystem_runs(created,task,specialists,result) VALUES(?,?,?,?)",
+        (now,x.task,json.dumps(unique_ids),synthesis))
+    c.commit()
+    return {"run_id":cur.lastrowid,"specialists":reports,"synthesis":synthesis,"execution":"analysis_only"}
+
+@app.get("/ecosystem/runs")
+def ecosystem_runs(limit:int=30):
+    c=db(); limit=max(1,min(limit,100))
+    rows=c.execute("SELECT id,created,task,specialists,result FROM ecosystem_runs ORDER BY id DESC LIMIT ?",(limit,)).fetchall()
+    return [dict(r) for r in rows]
 
 @app.get("/health")
 def health():
