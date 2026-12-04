@@ -87,6 +87,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(actions)
         val agentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actionButton(agentRow, "1 000 MUTAXASSIS", ::openSpecialists)
+        actionButton(agentRow, "EKO TIZIM", ::openEcosystem)
         root.addView(agentRow)
 
         val scroll = ScrollView(this).apply { setFillViewport(true) }
@@ -233,6 +234,39 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             } catch (e: Exception) {
                 addMessage("OMNIA", "Mutaxassislar katalogini yuklashda xatolik: ${e.message}", false)
                 runOnUiThread { if (!activityDestroyed) status.text = "AGENT DIRECTORY OFFLINE" }
+            }
+        }
+    }
+
+
+    private fun openEcosystem() {
+        if (apiBase.isBlank()) {
+            addMessage("OMNIA • EKO TIZIM", "Avval Sozlama bo‘limida OMNIA backend manzilini kiriting.", false)
+            return
+        }
+        runOnUiThread { if (!activityDestroyed) status.text = "EKO TIZIM HOLATI TEKSHIRILMOQDA…" }
+        runIo {
+            try {
+                val conn = (URL(apiBase + "/ecosystem").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"; connectTimeout = 10000; readTimeout = 20000
+                }
+                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+                val raw = stream.bufferedReader().use { it.readText() }
+                if (conn.responseCode !in 200..299) throw Exception(raw.take(250))
+                val data = JSONObject(raw)
+                val integrations = data.optJSONObject("integrations")
+                val message = "Holat: " + data.optString("status") +
+                    "\nVersiya: " + data.optString("version") +
+                    "\nAsosiy agentlar: " + data.optInt("core_agents") +
+                    "\nMutaxassislar: " + data.optInt("specialists") +
+                    "\nModullar: " + data.optInt("modules_available") + " (faol: " + data.optInt("modules_enabled") + ")" +
+                    "\nBilim bazasi: " + data.optInt("specialists_with_knowledge") + " mutaxassis / " + data.optInt("knowledge_sources_saved") + " manba" +
+                    "\nAI provayder ulangan: " + (integrations?.optBoolean("ai_provider") == true)
+                addMessage("OMNIA • EKO TIZIM", message, false)
+                runOnUiThread { if (!activityDestroyed) status.text = "OMNIA ECOSYSTEM • " + data.optString("version") }
+            } catch (e: Exception) {
+                addMessage("OMNIA • EKO TIZIM", "Holatni olishda xatolik: " + e.message, false)
+                runOnUiThread { if (!activityDestroyed) status.text = "ECOSYSTEM CONNECTION ERROR" }
             }
         }
     }
