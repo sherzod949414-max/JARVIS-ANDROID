@@ -11,7 +11,7 @@ DB = os.getenv("OMNIA_DB", "omnia_memory.sqlite3")
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.openai.com/v1")
 AI_API_KEY = os.getenv("AI_API_KEY", "")
 AI_MODEL = os.getenv("AI_MODEL", "gpt-4.1")
-APP_VERSION = "0.8.0"
+APP_VERSION = "0.9.0"
 
 app = FastAPI(title="OMNIA Unlimited Agent Core", version=APP_VERSION)
 
@@ -69,6 +69,10 @@ class OrchestrateRequest(BaseModel):
     task: str = Field(min_length=5, max_length=12000)
     specialist_ids: list[str] = Field(min_length=2, max_length=4)
 
+class MultiModelRequest(BaseModel):
+    prompt: str = Field(min_length=3, max_length=12000)
+    provider_names: list[str] = Field(default_factory=list, max_length=4)
+
 class OpenKnowledgeRequest(BaseModel):
     query: str = Field(min_length=2, max_length=300)
     limit: int = Field(default=8, ge=1, le=10)
@@ -108,17 +112,79 @@ or has permission to test. Do not provide instructions for credential theft, ste
 malware deployment or unauthorized access. If browsing, live data, or a tool is unavailable,
 state that clearly. Do not claim to self-train or change your own model weights."""
 
-async def model(messages):
-    if not AI_API_KEY:
-        raise HTTPException(503, "AI_API_KEY serverda sozlanmagan")
+def provider_configs():
+    """Read provider definitions; API secrets stay in server environment variables."""
+    configs = []
+    if AI_API_KEY:
+        configs.append({"name":"primary","base_url":AI_BASE_URL,"model":AI_MODEL,"api_key":AI_API_KEY})
+    try:
+        extras = json.loads(os.getenv("OMNIA_PROVIDERS", "[]"))
+        if not isinstance(extras, list):
+            raise ValueError("OMNIA_PROVIDERS must be a JSON array")
+        for item in extras[:4]:
+            if not isinstance(item, dict):
+                continue
+            key = os.getenv(str(item.get("api_key_env", "")), "")
+            if item.get("name") and item.get("base_url") and item.get("model") and key:
+                configs.append({"name":str(item["name"])[:60],"base_url":str(item["base_url"]),
+                    "model":str(item["model"]),"api_key":key})
+    except (ValueError, TypeError, json.JSONDecodeError):
+        pass
+    unique = {}
+    for item in configs:
+        unique[item["name"]] = item
+    return list(unique.values())
+
+async def call_provider(messages, provider):
     async with httpx.AsyncClient(timeout=75) as client:
-        r = await client.post(AI_BASE_URL.rstrip("/") + "/chat/completions",
-          headers={"Authorization": f"Bearer {AI_API_KEY}"},
-          json={"model": AI_MODEL, "messages": messages, "temperature": 0.25})
+        r = await client.post(provider["base_url"].rstrip("/") + "/chat/completions",
+          headers={"Authorization": f"Bearer {provider['api_key']}"},
+          json={"model": provider["model"], "messages": messages, "temperature": 0.25})
     if r.status_code >= 400:
-        raise HTTPException(502, "AI provider error: " + r.text[:300])
+        raise RuntimeError("provider returned HTTP " + str(r.status_code))
     return r.json()["choices"][0]["message"]["content"]
 
+async def model(messages):
+    providers = provider_configs()
+    if not providers:
+        raise HTTPException(503, "AI_API_KEY serverda sozlanmagan")
+    try:
+        return await call_provider(messages, providers[0])
+    except Exception as exc:
+        raise HTTPException(502, "AI provider error: " + str(exc)[:180])
+
+
+
+@app.get("/models")
+def list_models():
+    """Expose configured model names only; never expose credentials."""
+    providers = provider_configs()
+    return {"configured":len(providers),
+        "providers":[{"name":p["name"],"model":p["model"],"base_url":p["base_url"]} for p in providers],
+        "secrets_exposed":False,
+        "configuration":"Set AI_API_KEY/AI_BASE_URL/AI_MODEL for primary and OMNIA_PROVIDERS JSON for additional providers."}
+
+@app.post("/multi-model")
+async def multi_model_consult(request: MultiModelRequest):
+    """Consult multiple configured OpenAI-compatible model APIs in parallel."""
+    available = provider_configs()
+    if not available:
+        raise HTTPException(503, "No AI providers configured")
+    requested = set(request.provider_names)
+    selected = [p for p in available if not requested or p["name"] in requested]
+    if len(selected) < 2:
+        raise HTTPException(400, "At least two configured providers are required")
+    async def consult(provider):
+        try:
+            answer = await call_provider([
+                {"role":"system","content":SYSTEM+"\\nAnswer independently. Mark uncertainty and do not invent sources."},
+                {"role":"user","content":request.prompt}], provider)
+            return {"provider":provider["name"],"model":provider["model"],"status":"ok","answer":answer}
+        except Exception as exc:
+            return {"provider":provider["name"],"model":provider["model"],"status":"error","error":str(exc)[:180]}
+    results = await asyncio.gather(*(consult(p) for p in selected))
+    return {"results":results,"successful":sum(r["status"]=="ok" for r in results),
+        "notice":"Model outputs are independent AI-generated opinions, not verified facts. Cross-check claims against cited primary sources before relying on them."}
 
 @app.get("/ecosystem")
 def ecosystem():
@@ -131,7 +197,7 @@ def ecosystem():
         "core_agents": len(AGENTS), "specialists": len(SPECIALISTS), "modules_available": len(MODULES),
         "modules_enabled": enabled, "specialists_with_knowledge": knowledge_agents,
         "knowledge_sources_saved": knowledge_items, "memory": "SQLite", "orchestration": "multi-specialist model workflow",
-        "integrations": {"ai_provider": bool(AI_API_KEY), "web_research": True, "android_client": True},
+        "integrations": {"ai_provider": bool(provider_configs()), "configured_ai_models": len(provider_configs()), "multi_model_consultation": len(provider_configs()) >= 2, "web_research": True, "android_client": True},
         "safety": ["approval required for external/high-impact actions", "cybersecurity limited to authorized defensive work"],
     }
 
