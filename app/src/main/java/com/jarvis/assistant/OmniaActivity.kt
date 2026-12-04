@@ -88,6 +88,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         val agentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actionButton(agentRow, "1 000 MUTAXASSIS", ::openSpecialists)
         actionButton(agentRow, "EKO TIZIM", ::openEcosystem)
+        actionButton(agentRow, "OCHIQ BILIM", ::importOpenKnowledge)
         root.addView(agentRow)
 
         val scroll = ScrollView(this).apply { setFillViewport(true) }
@@ -238,6 +239,63 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+
+
+    private fun importOpenKnowledge() {
+        val coreIds = setOf("general","voice","memory","research","phone","planner","coding","business","finance","documents","calendar","translator","creative","communications","smarthome","orchestrator","cyber","data","science","education","health","legal","travel","devices","engineering","strategist")
+        if (selectedAgent in coreIds) {
+            addMessage("OMNIA • OCHIQ BILIM", "Avval 1 000 MUTAXASSIS katalogidan mutaxassis tanlang. Ochiq ilmiy bilim aynan uning bazasiga saqlanadi.", false)
+            return
+        }
+        if (apiBase.isBlank()) {
+            addMessage("OMNIA • OCHIQ BILIM", "Avval Sozlama orqali OMNIA backend serverini ulang.", false)
+            return
+        }
+        val queryField = EditText(this).apply {
+            hint = "Masalan: robotics reinforcement learning"
+            setText(prefs.getString("last_prompt", "") ?: "")
+            setSingleLine(true)
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Ochiq ilmiy bilimni yig‘ish")
+            .setMessage("OMNIA OpenAlex bazasidan CC-BY litsenziyali ochiq ilmiy ishlarni izlaydi.")
+            .setView(queryField)
+            .setNegativeButton("Bekor qilish", null)
+            .setPositiveButton("Izlash va saqlash") { _, _ ->
+                val query = queryField.text.toString().trim()
+                if (query.length < 2) {
+                    addMessage("OMNIA • OCHIQ BILIM", "Qidiruv mavzusini kiriting.", false)
+                    return@setPositiveButton
+                }
+                status.text = "OCHIQ ILMIY MANBALAR YUKLANMOQDA…"
+                runIo {
+                    try {
+                        val conn = (URL(apiBase + "/knowledge/" + selectedAgent + "/openalex").openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"; connectTimeout = 10000; readTimeout = 45000
+                            doOutput = true
+                            setRequestProperty("Content-Type", "application/json")
+                        }
+                        val body = JSONObject().put("query", query).put("limit", 8).toString()
+                        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                        val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+                        val raw = stream.bufferedReader().use { it.readText() }
+                        if (conn.responseCode !in 200..299) throw Exception(raw.take(300))
+                        val data = JSONObject(raw)
+                        val message = "Mutaxassis: " + data.optString("specialist") +
+                            "\nMavzu: " + query +
+                            "\nTopildi: " + data.optInt("found") +
+                            "\nCC-BY talabiga mos: " + data.optInt("eligible_cc_by") +
+                            "\nBilim bazasiga saqlandi: " + data.optInt("saved") +
+                            "\n\nBu manbali bilimlar bazasini boyitadi; AI modelining vaznlarini qayta o‘qitmaydi."
+                        addMessage("OMNIA • OCHIQ BILIM", message, false)
+                        runOnUiThread { if (!activityDestroyed) status.text = "OPEN KNOWLEDGE • SAVED" }
+                    } catch (e: Exception) {
+                        addMessage("OMNIA • OCHIQ BILIM", "Ochiq bilimni yuklashda xatolik: " + e.message, false)
+                        runOnUiThread { if (!activityDestroyed) status.text = "OPEN KNOWLEDGE ERROR" }
+                    }
+                }
+            }.show()
+    }
 
     private fun openEcosystem() {
         if (apiBase.isBlank()) {
