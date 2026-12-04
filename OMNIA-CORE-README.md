@@ -3,7 +3,8 @@
 Extensible FastAPI backend for the OMNIA Android assistant.
 
 ## Included
-- OpenAI-compatible model adapter (provider URL, model and API key configured server-side)
+- OpenAI-compatible model adapters with parallel multi-provider consultation (`POST /multi-model`); provider URLs, model names and API keys are configured server-side
+- Model registry/status endpoint (`GET /models`) exposes model names only and never returns secrets
 - 1,000 specialist role profiles across 50 domains (profiles share the configured model; they are not separately trained models)
 - Separate SQLite knowledge records per specialist, with source URL, snippet and collection timestamp
 - OpenAlex ingestion (`POST /knowledge/{agent_id}/openalex`) imports attributed CC-BY open-access research metadata/abstracts into the chosen specialist knowledge base; non-CC-BY records are excluded
@@ -29,7 +30,8 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 Never put provider API keys in the Android app or chat. Configure them as private server environment variables.
 
 ## API
-- `GET /health`, `GET /diagnostics`, `GET /ecosystem`
+- `GET /health`, `GET /diagnostics`, `GET /ecosystem`, `GET /models`
+- `POST /multi-model` — consult 2–5 configured compatible model APIs in parallel; responses are labeled as unverified AI-generated outputs
 - `POST /orchestrate` — coordinate 2–4 specialist profiles for one task and synthesize their independent analyses
 - `GET /ecosystem/runs` — view saved orchestration history
 - `GET /capabilities`, `GET /agents`
@@ -50,3 +52,7 @@ This is an extensible application architecture, not an independently trained fou
 It does not train model weights, execute arbitrary plugins, or autonomously control external accounts/devices.
 Each external integration needs its own implementation, permissions and explicit user approval.
 For persistent production memory, configure durable storage; default local SQLite storage may be ephemeral on some hosting plans.
+
+
+## Multi-model configuration
+The primary provider uses `AI_BASE_URL`, `AI_MODEL` and `AI_API_KEY`. Optional compatible providers are declared in the `OMNIA_PROVIDERS` JSON environment variable. Each entry has `name`, `base_url`, `model` and `api_key_env`; the referenced environment variable contains the secret. Do not put secrets in source code, Android builds, logs or chat messages. The multi-model endpoint requires at least two successfully configured provider definitions. It runs independent consultations in parallel; outputs are not automatically factual or source-verified, and this feature does not merge or train model weights.
