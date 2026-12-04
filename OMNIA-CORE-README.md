@@ -11,7 +11,8 @@ Extensible FastAPI backend for the OMNIA Android assistant.
 - Module enable/disable registry; modules are declarative and do not execute arbitrary downloaded code
 - SQLite long-term memory, search and deletion
 - Plan/job tracking with event history
-- Health and diagnostics endpoints
+- Health and diagnostics endpoints plus an ecosystem dashboard (`GET /ecosystem`)
+- Multi-specialist orchestration (`POST /orchestrate`): 2–4 specialist analyses run concurrently, then a synthesis pass combines conclusions and risks; outputs are analysis-only and persisted in run history
 - Public web-search snippets via DuckDuckGo HTML
 - Approval gates for consequential actions and defensive-only cybersecurity policy
 
@@ -27,7 +28,9 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 Never put provider API keys in the Android app or chat. Configure them as private server environment variables.
 
 ## API
-- `GET /health`, `GET /diagnostics`
+- `GET /health`, `GET /diagnostics`, `GET /ecosystem`
+- `POST /orchestrate` — coordinate 2–4 specialist profiles for one task and synthesize their independent analyses
+- `GET /ecosystem/runs` — view saved orchestration history
 - `GET /capabilities`, `GET /agents`
 - `POST /knowledge/{agent_id}/research` — search the web and save source-attributed discovery results for that specialist
 - `GET /knowledge/{agent_id}` — retrieve that specialist's saved knowledge records
