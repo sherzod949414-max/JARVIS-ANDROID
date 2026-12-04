@@ -63,7 +63,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         actionButton(actions, "Sozlama", { configureApi() })
         root.addView(actions)
 
-        val scroll = ScrollView(this).apply { fillViewport = true }
+        val scroll = ScrollView(this).apply { setFillViewport(true) }
         feed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 8, 0, 8) }
         scroll.addView(feed)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
