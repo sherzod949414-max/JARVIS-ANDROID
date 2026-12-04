@@ -24,6 +24,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private lateinit var prefs: android.content.SharedPreferences
     private var tts: TextToSpeech? = null
+    private var selectedAgent = "general"
     private val navy = Color.rgb(10, 16, 31)
     private val panel = Color.rgb(22, 32, 53)
     private val cyan = Color.rgb(74, 220, 235)
@@ -63,6 +64,9 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         actionButton(actions, "Qidiruv", { webSearch() })
         actionButton(actions, "Sozlama", { configureApi() })
         root.addView(actions)
+        val agentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actionButton(agentRow, "15 ta AI agent", ::chooseAgent)
+        root.addView(agentRow)
 
         val scroll = ScrollView(this).apply { setFillViewport(true) }
         feed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 8, 0, 8) }
@@ -119,6 +123,19 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         askCore(text)
     }
 
+
+    private fun chooseAgent() {
+        val names = arrayOf("Umumiy yordamchi","Ovoz va tarjimon","Xotira yordamchisi","Internet tadqiqotchisi","Telefon yordamchisi","Vazifa rejalashtiruvchi","Dasturchi","Biznes maslahatchi","Moliya tahlilchisi","Hujjat tahlilchisi","Kalendar rejalashtiruvchi","Tarjimon","Ijodiy yordamchi","Aloqa yordamchisi","Smart-home yordamchisi","Ko‘p agentli boshqaruvchi")
+        val ids = arrayOf("general","voice","memory","research","phone","planner","coding","business","finance","documents","calendar","translator","creative","communications","smarthome","orchestrator")
+        android.app.AlertDialog.Builder(this).setTitle("OMNIA AI agentini tanlang")
+            .setSingleChoiceItems(names, ids.indexOf(selectedAgent)) { dialog, which ->
+                selectedAgent = ids[which]
+                status.text = "AGENT: " + names[which].uppercase(Locale.getDefault())
+                addMessage("OMNIA", "Faol agent: ${names[which]}. Topshiriqni yozing va YUBOR tugmasini bosing.", false)
+                dialog.dismiss()
+            }.setNegativeButton("Yopish", null).show()
+    }
+
     private fun sendSpecial(prefix: String) {
         input.setText(prefix)
         input.requestFocus()
@@ -138,7 +155,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                     setRequestProperty("Content-Type", "application/json")
                 }
                 val body = JSONObject().put("message", prompt)
-                    .put("user_id", "android-owner").put("remember", true).toString()
+                    .put("user_id", "android-owner").put("remember", true).put("agent", selectedAgent).toString()
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 val response = conn.inputStream.bufferedReader().use { it.readText() }
                 val json = JSONObject(response)
@@ -315,11 +332,6 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                 runOnUiThread { status.text = "SEARCH FAILED" }
             }
         }
-    }
-
-
-        val q = input.text.toString().trim().ifBlank { prefs.getString("last_prompt", "sun'iy intellekt yangiliklari") ?: "sun'iy intellekt" }
-        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(q))))
     }
 
     override fun onInit(statusCode: Int) {
