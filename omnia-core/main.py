@@ -133,3 +133,37 @@ def update_job(job_id:int, x:JobStatus):
 def job_events(job_id:int):
     c=db()
     return [dict(r) for r in c.execute("SELECT * FROM events WHERE job_id=? ORDER BY id",(job_id,)).fetchall()]
+
+
+@app.get("/search")
+async def web_search(q: str, limit: int = 6):
+    """Fetch public web search snippets via DuckDuckGo HTML; results are untrusted input."""
+    from html import unescape
+    import re
+    q = q.strip()[:500]
+    if not q:
+        raise HTTPException(400, "Search query is required")
+    limit = max(1, min(limit, 10))
+    try:
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True,
+                headers={"User-Agent": "Mozilla/5.0 OMNIA/1.0"}) as client:
+            response = await client.get("https://html.duckduckgo.com/html/",
+                                        params={"q": q})
+            response.raise_for_status()
+        html_text = response.text
+        blocks = re.findall(r'<div class="result__body">(.*?)</div>\\s*</div>', html_text, re.S)
+        results = []
+        for block in blocks:
+            title_match = re.search(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', block, re.S)
+            snippet_match = re.search(r'class="result__snippet"[^>]*>(.*?)</', block, re.S)
+            if not title_match:
+                continue
+            clean = lambda value: re.sub(r"\\s+", " ", re.sub(r"<[^>]+>", "", unescape(value))).strip()
+            results.append({"title": clean(title_match.group(2)),
+                            "url": unescape(title_match.group(1)),
+                            "snippet": clean(snippet_match.group(1)) if snippet_match else ""})
+            if len(results) >= limit:
+                break
+        return {"query": q, "results": results, "source": "DuckDuckGo"}
+    except Exception as exc:
+        raise HTTPException(502, "Web search failed: " + str(exc)[:180])
