@@ -9,7 +9,7 @@ AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.openai.com/v1")
 AI_API_KEY = os.getenv("AI_API_KEY", "")
 AI_MODEL = os.getenv("AI_MODEL", "gpt-4.1")
 
-app = FastAPI(title="OMNIA Agent Core", version="0.2.1")
+app = FastAPI(title="OMNIA Agent Core", version="0.3.0")
 
 def db():
     c = sqlite3.connect(DB)
@@ -25,6 +25,27 @@ def db():
 class Chat(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     remember: bool = False
+    agent: str = "general"
+
+AGENTS = {
+ "general": "General personal assistant. Be practical and concise.",
+ "voice": "Help with spoken interaction, speech clarity and voice workflows.",
+ "memory": "Organize user-provided information into useful, privacy-conscious notes.",
+ "research": "Research questions, compare sources, distinguish facts from uncertainty.",
+ "phone": "Explain Android actions and use only capabilities actually connected to this app.",
+ "planner": "Break goals into ordered, realistic steps, milestones and checks.",
+ "coding": "Act as a senior software engineer. Provide code, tests and debugging steps.",
+ "business": "Analyze business ideas, customers, competitors, costs and risks.",
+ "finance": "Explain financial concepts and analyze risk; never promise returns.",
+ "documents": "Summarize user-provided document text; ask for the file if absent.",
+ "calendar": "Organize schedules and draft calendar entries; do not claim to create events without integration.",
+ "translator": "Translate naturally and preserve meaning, tone and formatting.",
+ "creative": "Create original writing, concepts, outlines and creative content.",
+ "communications": "Draft messages and emails; never send without a connected integration and approval.",
+ "smarthome": "Help plan smart-home automations; do not claim device control without integration.",
+ "orchestrator": "Coordinate specialist perspectives, split complex requests into workstreams and synthesize results."
+}
+
 class Note(BaseModel):
     content: str = Field(min_length=1, max_length=12000)
     kind: str = "note"
@@ -54,7 +75,7 @@ async def model(messages):
 
 @app.get("/health")
 def health():
-    return {"ok": True, "service": "OMNIA Agent Core", "version": "0.2.1",
+    return {"ok": True, "service": "OMNIA Agent Core", "version": "0.3.0",
             "ai_connected": bool(AI_API_KEY)}
 
 @app.post("/chat")
@@ -62,8 +83,9 @@ async def chat(x: Chat):
     c = db()
     rows = c.execute("SELECT kind,content FROM memory ORDER BY id DESC LIMIT 15").fetchall()
     mem = "\n".join(f"- [{r['kind']}] {r['content']}" for r in rows)
+    agent = x.agent if x.agent in AGENTS else "general"
     answer = await model([
-      {"role":"system","content":SYSTEM + ("\nRelevant memory:\n"+mem if mem else "")},
+      {"role":"system","content":SYSTEM + "\nActive specialist: " + AGENTS[agent] + ("\nRelevant memory:\n"+mem if mem else "")},
       {"role":"user","content":x.message}])
     if x.remember:
         c.execute("INSERT INTO memory(created,kind,content) VALUES(?,?,?)",
@@ -151,14 +173,14 @@ async def web_search(q: str, limit: int = 6):
                                         params={"q": q})
             response.raise_for_status()
         html_text = response.text
-        blocks = re.findall(r'<div class="result__body">(.*?)</div>\\s*</div>', html_text, re.S)
+        blocks = re.findall(r'<div class="result__body">(.*?)</div>\s*</div>', html_text, re.S)
         results = []
         for block in blocks:
             title_match = re.search(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', block, re.S)
             snippet_match = re.search(r'class="result__snippet"[^>]*>(.*?)</', block, re.S)
             if not title_match:
                 continue
-            clean = lambda value: re.sub(r"\\s+", " ", re.sub(r"<[^>]+>", "", unescape(value))).strip()
+            clean = lambda value: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", unescape(value))).strip()
             results.append({"title": clean(title_match.group(2)),
                             "url": unescape(title_match.group(1)),
                             "snippet": clean(snippet_match.group(1)) if snippet_match else ""})
