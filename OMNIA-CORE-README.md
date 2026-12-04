@@ -34,7 +34,7 @@ Never put provider API keys in the Android app or chat. Configure them as privat
 - `POST /multi-model` — consult 2–5 configured compatible model APIs in parallel; responses are labeled as unverified AI-generated outputs
 - `POST /orchestrate` — coordinate 2–4 specialist profiles for one task and synthesize their independent analyses
 - `GET /ecosystem/runs` — view saved orchestration history
-- `GET /capabilities`, `GET /agents`
+- `GET /capabilities`, `GET /agents` (the original 1,000 role profiles), `GET /agent-registry` (100,000 generated specialist-capability profiles)
 - `POST /knowledge/{agent_id}/research` — search the web and save source-attributed discovery results for that specialist
 - `POST /knowledge/{agent_id}/openalex` — import CC-BY open-access scholarly works using `{"query":"...","limit":8}`; Android exposes this as the **OCHIQ BILIM** action after a specialist is selected
 - `GET /knowledge/{agent_id}` — retrieve that specialist's saved knowledge records
