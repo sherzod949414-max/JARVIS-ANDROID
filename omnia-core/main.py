@@ -3,13 +3,15 @@ from typing import Optional
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 import httpx
+from modules import MODULES
 
 DB = os.getenv("OMNIA_DB", "omnia_memory.sqlite3")
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.openai.com/v1")
 AI_API_KEY = os.getenv("AI_API_KEY", "")
 AI_MODEL = os.getenv("AI_MODEL", "gpt-4.1")
+APP_VERSION = "0.5.0"
 
-app = FastAPI(title="OMNIA Agent Core", version="0.3.0")
+app = FastAPI(title="OMNIA Unlimited Agent Core", version=APP_VERSION)
 
 def db():
     c = sqlite3.connect(DB)
@@ -19,48 +21,68 @@ def db():
     CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY, created REAL, updated REAL,
       title TEXT, status TEXT, plan TEXT, result TEXT);
     CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, job_id INTEGER, created REAL, event TEXT);
+    CREATE TABLE IF NOT EXISTS enabled_modules(module_id TEXT PRIMARY KEY, enabled REAL NOT NULL);
     """)
     return c
+
+AGENTS = {
+ "general":"General personal assistant. Be practical, accurate and concise.",
+ "voice":"Spoken interaction, speech workflows and accessibility.",
+ "memory":"Organize user-provided information into useful, privacy-conscious notes.",
+ "research":"Research, compare sources and distinguish evidence from uncertainty.",
+ "phone":"Explain Android actions and use only capabilities actually connected to this app.",
+ "planner":"Break goals into ordered, realistic steps, milestones and checks.",
+ "coding":"Senior software engineer: architecture, implementation, tests and debugging.",
+ "business":"Analyze business models, customers, competitors, costs and risks.",
+ "finance":"Financial education, scenario analysis and risk; never promise returns.",
+ "documents":"Analyze provided documents; ask for missing source files.",
+ "calendar":"Plan schedules; do not claim to create events without integration.",
+ "translator":"Translate naturally and preserve meaning, tone and formatting.",
+ "creative":"Create original writing, concepts, outlines and creative content.",
+ "communications":"Draft messages and emails; never send without integration and approval.",
+ "smarthome":"Plan smart-home workflows; do not claim device control without integration.",
+ "orchestrator":"Coordinate specialist perspectives and synthesize verified results.",
+ "cyber":"Defensive cybersecurity, authorized audits, incident response and safe lab testing only.",
+ "data":"Data analysis, cleaning, statistics and visualization design.",
+ "science":"Mathematics and science explanations with explicit assumptions.",
+ "education":"Teach step by step and adapt explanations to learner level.",
+ "health":"General health information, not diagnosis; encourage professional care when needed.",
+ "legal":"General legal information and document explanation, not legal representation.",
+ "travel":"Travel research and itinerary planning; verify current details when available.",
+ "devices":"Connected-device planning; require explicit permission for device actions.",
+ "engineering":"Engineering calculations and simulations with stated assumptions.",
+ "strategist":"Compare strategies, scenarios, trade-offs and possible outcomes."
+}
 
 class Chat(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     remember: bool = False
     agent: str = "general"
-
-AGENTS = {
- "general": "General personal assistant. Be practical and concise.",
- "voice": "Help with spoken interaction, speech clarity and voice workflows.",
- "memory": "Organize user-provided information into useful, privacy-conscious notes.",
- "research": "Research questions, compare sources, distinguish facts from uncertainty.",
- "phone": "Explain Android actions and use only capabilities actually connected to this app.",
- "planner": "Break goals into ordered, realistic steps, milestones and checks.",
- "coding": "Act as a senior software engineer. Provide code, tests and debugging steps.",
- "business": "Analyze business ideas, customers, competitors, costs and risks.",
- "finance": "Explain financial concepts and analyze risk; never promise returns.",
- "documents": "Summarize user-provided document text; ask for the file if absent.",
- "calendar": "Organize schedules and draft calendar entries; do not claim to create events without integration.",
- "translator": "Translate naturally and preserve meaning, tone and formatting.",
- "creative": "Create original writing, concepts, outlines and creative content.",
- "communications": "Draft messages and emails; never send without a connected integration and approval.",
- "smarthome": "Help plan smart-home automations; do not claim device control without integration.",
- "orchestrator": "Coordinate specialist perspectives, split complex requests into workstreams and synthesize results."
-}
+    module_ids: list[str] = Field(default_factory=list, max_length=12)
 
 class Note(BaseModel):
     content: str = Field(min_length=1, max_length=12000)
     kind: str = "note"
+
 class Goal(BaseModel):
     title: str = Field(min_length=1, max_length=1000)
+
 class JobStatus(BaseModel):
     status: str
     result: str = ""
 
+class ModuleToggle(BaseModel):
+    enabled: bool = True
+
 SYSTEM = """You are OMNIA, a capable personal AI assistant. Reply in Uzbek unless asked otherwise.
-Be accurate, useful and transparent. For complex goals, create ordered actionable plans.
+Be accurate, useful, transparent and practical. For complex goals, create ordered actionable plans.
 Never claim an external action was completed unless a connected tool confirms it.
 Require explicit confirmation before purchases, payments, sending messages, deleting data,
 trading, or changing device/account settings. Never request passwords or secret codes.
-If browsing, live data, or a tool is unavailable, state that clearly."""
+Cybersecurity work must be defensive or explicitly authorized and scoped to systems the user owns
+or has permission to test. Do not provide instructions for credential theft, stealth, persistence,
+malware deployment or unauthorized access. If browsing, live data, or a tool is unavailable,
+state that clearly. Do not claim to self-train or change your own model weights."""
 
 async def model(messages):
     if not AI_API_KEY:
@@ -75,34 +97,82 @@ async def model(messages):
 
 @app.get("/health")
 def health():
-    return {"ok": True, "service": "OMNIA Agent Core", "version": "0.3.0",
-            "ai_connected": bool(AI_API_KEY)}
+    c=db()
+    enabled=c.execute("SELECT COUNT(*) n FROM enabled_modules").fetchone()["n"]
+    return {"ok":True,"service":"OMNIA Unlimited Agent Core","version":APP_VERSION,
+            "ai_connected":bool(AI_API_KEY),"model":AI_MODEL if AI_API_KEY else None,
+            "module_catalog_size":len(MODULES),"enabled_modules":enabled}
+
+@app.get("/diagnostics")
+def diagnostics():
+    c=db()
+    return {"status":"ready" if AI_API_KEY else "needs_configuration",
+      "api_key_configured":bool(AI_API_KEY),"provider_base_url":AI_BASE_URL,
+      "model":AI_MODEL,"database":"sqlite","database_readable":True,
+      "agents":len(AGENTS),"available_modules":len(MODULES),
+      "enabled_modules":c.execute("SELECT COUNT(*) n FROM enabled_modules").fetchone()["n"],
+      "limitations":["No autonomous arbitrary code execution","External integrations require setup and user approval",
+                     "Model training is not performed by this service"]}
+
+@app.get("/capabilities")
+def capabilities():
+    return {"name":"OMNIA UNLIMITED","version":APP_VERSION,
+      "principles":["extensible modules","specialist agents","local-first memory API",
+       "model-provider adapter","approval-gated actions","diagnostics and auditability"],
+      "agents":[{"id":k,"description":v} for k,v in AGENTS.items()],
+      "module_count":len(MODULES),"modules":MODULES}
+
+@app.get("/agents")
+def agents():
+    return [{"id":k,"description":v} for k,v in AGENTS.items()]
+
+@app.get("/modules")
+def get_modules():
+    c=db()
+    enabled={r["module_id"] for r in c.execute("SELECT module_id FROM enabled_modules")}
+    return {"total_available":len(MODULES),"enabled_count":len(enabled),
+      "modules":[{**m,"enabled":m["id"] in enabled} for m in MODULES]}
+
+@app.post("/modules/{module_id}/enable")
+def enable_module(module_id:str):
+    if module_id not in {m["id"] for m in MODULES}:
+        raise HTTPException(404,"Unknown module")
+    c=db(); c.execute("INSERT OR REPLACE INTO enabled_modules(module_id,enabled) VALUES(?,?)",
+      (module_id,time.time())); c.commit()
+    return {"module_id":module_id,"enabled":True}
+
+@app.delete("/modules/{module_id}")
+def disable_module(module_id:str):
+    c=db(); cur=c.execute("DELETE FROM enabled_modules WHERE module_id=?",(module_id,)); c.commit()
+    if not cur.rowcount: raise HTTPException(404,"Module is not enabled")
+    return {"module_id":module_id,"enabled":False}
 
 @app.post("/chat")
-async def chat(x: Chat):
-    c = db()
-    rows = c.execute("SELECT kind,content FROM memory ORDER BY id DESC LIMIT 15").fetchall()
-    mem = "\n".join(f"- [{r['kind']}] {r['content']}" for r in rows)
-    agent = x.agent if x.agent in AGENTS else "general"
-    answer = await model([
-      {"role":"system","content":SYSTEM + "\nActive specialist: " + AGENTS[agent] + ("\nRelevant memory:\n"+mem if mem else "")},
+async def chat(x:Chat):
+    c=db()
+    rows=c.execute("SELECT kind,content FROM memory ORDER BY id DESC LIMIT 15").fetchall()
+    mem="\n".join(f"- [{r['kind']}] {r['content']}" for r in rows)
+    agent=x.agent if x.agent in AGENTS else "general"
+    enabled={r["module_id"] for r in c.execute("SELECT module_id FROM enabled_modules")}
+    selected=[m for m in x.module_ids if m in enabled]
+    module_context="\nEnabled user-selected modules: "+", ".join(selected) if selected else ""
+    answer=await model([
+      {"role":"system","content":SYSTEM+"\nActive specialist: "+AGENTS[agent]+module_context+("\nRelevant memory:\n"+mem if mem else "")},
       {"role":"user","content":x.message}])
     if x.remember:
         c.execute("INSERT INTO memory(created,kind,content) VALUES(?,?,?)",
-          (time.time(),"conversation",f"User: {x.message}\nOMNIA: {answer}"))
-        c.commit()
-    return {"answer": answer, "model": AI_MODEL}
+          (time.time(),"conversation",f"User: {x.message}\nOMNIA: {answer}")); c.commit()
+    return {"answer":answer,"model":AI_MODEL,"agent":agent,"modules_used":selected}
 
 @app.post("/memory")
-def add_memory(x: Note):
+def add_memory(x:Note):
     c=db(); cur=c.execute("INSERT INTO memory(created,kind,content) VALUES(?,?,?)",
       (time.time(),x.kind,x.content)); c.commit()
     return {"id":cur.lastrowid,"saved":True}
 
 @app.get("/memory")
-def get_memory(q: Optional[str]=None, limit: int=50):
-    c=db(); limit=max(1,min(limit,200))
-    sql="SELECT * FROM memory"; args=[]
+def get_memory(q:Optional[str]=None,limit:int=50):
+    c=db(); limit=max(1,min(limit,200)); sql="SELECT * FROM memory"; args=[]
     if q: sql+=" WHERE content LIKE ?"; args.append(f"%{q}%")
     sql+=" ORDER BY id DESC LIMIT ?"; args.append(limit)
     return [dict(r) for r in c.execute(sql,args).fetchall()]
@@ -114,11 +184,11 @@ def delete_memory(memory_id:int):
     return {"deleted":True}
 
 @app.post("/plan")
-async def create_plan(x: Goal):
+async def create_plan(x:Goal):
     raw=await model([
       {"role":"system","content":SYSTEM+"""
 Return JSON only: {"summary":"...","steps":[{"title":"...","detail":"...","needs_user_approval":false}],"risks":["..."]}.
-This endpoint plans only. Do not execute any external action. Flag irreversible/external actions for approval."""},
+This endpoint plans only. Do not execute external actions. Flag irreversible/external actions for approval."""},
       {"role":"user","content":"Maqsad: "+x.title}])
     try:
         plan=json.loads(raw)
@@ -140,52 +210,44 @@ def jobs():
     return [dict(r) for r in c.execute("SELECT * FROM jobs ORDER BY id DESC LIMIT 100").fetchall()]
 
 @app.patch("/jobs/{job_id}")
-def update_job(job_id:int, x:JobStatus):
+def update_job(job_id:int,x:JobStatus):
     if x.status not in {"planned","in_progress","blocked","done","cancelled"}:
         raise HTTPException(400,"Invalid status")
     c=db(); now=time.time()
     cur=c.execute("UPDATE jobs SET status=?,result=?,updated=? WHERE id=?",
       (x.status,x.result,now,job_id))
     if not cur.rowcount: raise HTTPException(404,"Job not found")
-    c.execute("INSERT INTO events(job_id,created,event) VALUES(?,?,?)",
-      (job_id,now,"Status changed: "+x.status)); c.commit()
-    return {"updated":True,"status":x.status}
+    c.execute("INSERT INTO events(job_id,created,event) VALUES(?,?,?)",(job_id,now,"Status changed: "+x.status))
+    c.commit(); return {"updated":True,"status":x.status}
 
 @app.get("/jobs/{job_id}/events")
 def job_events(job_id:int):
     c=db()
     return [dict(r) for r in c.execute("SELECT * FROM events WHERE job_id=? ORDER BY id",(job_id,)).fetchall()]
 
-
 @app.get("/search")
-async def web_search(q: str, limit: int = 6):
-    """Fetch public web search snippets via DuckDuckGo HTML; results are untrusted input."""
+async def web_search(q:str,limit:int=6):
     from html import unescape
     import re
-    q = q.strip()[:500]
-    if not q:
-        raise HTTPException(400, "Search query is required")
-    limit = max(1, min(limit, 10))
+    q=q.strip()[:500]
+    if not q: raise HTTPException(400,"Search query is required")
+    limit=max(1,min(limit,10))
     try:
-        async with httpx.AsyncClient(timeout=20, follow_redirects=True,
-                headers={"User-Agent": "Mozilla/5.0 OMNIA/1.0"}) as client:
-            response = await client.get("https://html.duckduckgo.com/html/",
-                                        params={"q": q})
+        async with httpx.AsyncClient(timeout=20,follow_redirects=True,
+             headers={"User-Agent":"Mozilla/5.0 OMNIA/1.0"}) as client:
+            response=await client.get("https://html.duckduckgo.com/html/",params={"q":q})
             response.raise_for_status()
-        html_text = response.text
-        blocks = re.findall(r'<div class="result__body">(.*?)</div>\s*</div>', html_text, re.S)
-        results = []
+        html_text=response.text
+        blocks=re.findall(r'<div class="result__body">(.*?)</div>\s*</div>',html_text,re.S)
+        results=[]
         for block in blocks:
-            title_match = re.search(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', block, re.S)
-            snippet_match = re.search(r'class="result__snippet"[^>]*>(.*?)</', block, re.S)
-            if not title_match:
-                continue
-            clean = lambda value: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", unescape(value))).strip()
-            results.append({"title": clean(title_match.group(2)),
-                            "url": unescape(title_match.group(1)),
-                            "snippet": clean(snippet_match.group(1)) if snippet_match else ""})
-            if len(results) >= limit:
-                break
-        return {"query": q, "results": results, "source": "DuckDuckGo"}
+            title_match=re.search(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>',block,re.S)
+            snippet_match=re.search(r'class="result__snippet"[^>]*>(.*?)</',block,re.S)
+            if not title_match: continue
+            clean=lambda value:re.sub(r"\s+"," ",re.sub(r"<[^>]+>","",unescape(value))).strip()
+            results.append({"title":clean(title_match.group(2)),"url":unescape(title_match.group(1)),
+              "snippet":clean(snippet_match.group(1)) if snippet_match else ""})
+            if len(results)>=limit: break
+        return {"query":q,"results":results,"source":"DuckDuckGo"}
     except Exception as exc:
-        raise HTTPException(502, "Web search failed: " + str(exc)[:180])
+        raise HTTPException(502,"Web search failed: "+str(exc)[:180])
