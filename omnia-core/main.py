@@ -195,7 +195,7 @@ async def chat(x:Chat):
     custom_context="\n".join(f"- {r['name']}: {r['description']}" for r in custom_rows)
     module_context=("\nEnabled user-selected modules: "+", ".join(selected)+("\nModule capabilities:\n"+custom_context if custom_context else "")) if selected else ""
     answer=await model([
-      {"role":"system","content":SYSTEM+"\nActive specialist: "+AGENTS[agent]+module_context+("\nRelevant memory:\n"+mem if mem else "")},
+      {"role":"system","content":SYSTEM+"\nActive specialist: "+next((a["description"] for a in SPECIALISTS if a["id"] == agent), AGENTS.get(agent, AGENTS["general"]))+module_context+("\nRelevant memory:\n"+mem if mem else "")},
       {"role":"user","content":x.message}])
     if x.remember:
         c.execute("INSERT INTO memory(created,kind,content) VALUES(?,?,?)",
