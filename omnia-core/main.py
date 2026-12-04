@@ -1,4 +1,4 @@
-import os, json, sqlite3, time
+import os, json, sqlite3, time, re
 from typing import Optional
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -9,7 +9,7 @@ DB = os.getenv("OMNIA_DB", "omnia_memory.sqlite3")
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.openai.com/v1")
 AI_API_KEY = os.getenv("AI_API_KEY", "")
 AI_MODEL = os.getenv("AI_MODEL", "gpt-4.1")
-APP_VERSION = "0.5.0"
+APP_VERSION = "0.6.0"
 
 app = FastAPI(title="OMNIA Unlimited Agent Core", version=APP_VERSION)
 
@@ -22,6 +22,7 @@ def db():
       title TEXT, status TEXT, plan TEXT, result TEXT);
     CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, job_id INTEGER, created REAL, event TEXT);
     CREATE TABLE IF NOT EXISTS enabled_modules(module_id TEXT PRIMARY KEY, enabled REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS custom_modules(id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL, agent TEXT NOT NULL, created REAL NOT NULL);
     """)
     return c
 
@@ -73,6 +74,13 @@ class JobStatus(BaseModel):
 
 class ModuleToggle(BaseModel):
     enabled: bool = True
+
+class ModuleCreate(BaseModel):
+    id: str = Field(min_length=3, max_length=40, pattern=r"^[a-z][a-z0-9_]*$")
+    name: str = Field(min_length=2, max_length=80)
+    category: str = Field(min_length=2, max_length=40)
+    description: str = Field(min_length=10, max_length=500)
+    agent: str = "general"
 
 SYSTEM = """You are OMNIA, a capable personal AI assistant. Reply in Uzbek unless asked otherwise.
 Be accurate, useful, transparent and practical. For complex goals, create ordered actionable plans.
@@ -130,14 +138,32 @@ def agents():
 def get_modules():
     c=db()
     enabled={r["module_id"] for r in c.execute("SELECT module_id FROM enabled_modules")}
-    return {"total_available":len(MODULES),"enabled_count":len(enabled),
-      "modules":[{**m,"enabled":m["id"] in enabled} for m in MODULES]}
+    custom=[dict(r) for r in c.execute("SELECT id,name,category,description,agent FROM custom_modules")]
+    catalog=MODULES+custom
+    return {"total_available":len(catalog),"built_in":len(MODULES),"custom":len(custom),
+      "enabled_count":len(enabled),"unlimited_mode":True,
+      "modules":[{**m,"enabled":m["id"] in enabled} for m in catalog]}
+
+@app.post("/modules")
+def create_module(x:ModuleCreate):
+    c=db()
+    if x.id in {m["id"] for m in MODULES} or c.execute("SELECT 1 FROM custom_modules WHERE id=?",(x.id,)).fetchone():
+        raise HTTPException(409,"Module ID already exists")
+    agent=x.agent if x.agent in AGENTS else "general"
+    c.execute("INSERT INTO custom_modules(id,name,category,description,agent,created) VALUES(?,?,?,?,?,?)",
+      (x.id,x.name.strip(),x.category.strip(),x.description.strip(),agent,time.time()))
+    c.commit()
+    return {"created":True,"module":{"id":x.id,"name":x.name,"category":x.category,
+      "description":x.description,"agent":agent},"execution":"declarative_only"}
 
 @app.post("/modules/{module_id}/enable")
 def enable_module(module_id:str):
-    if module_id not in {m["id"] for m in MODULES}:
+    c=db()
+    known={m["id"] for m in MODULES}
+    known.update(r[0] for r in c.execute("SELECT id FROM custom_modules"))
+    if module_id not in known:
         raise HTTPException(404,"Unknown module")
-    c=db(); c.execute("INSERT OR REPLACE INTO enabled_modules(module_id,enabled) VALUES(?,?)",
+    c.execute("INSERT OR REPLACE INTO enabled_modules(module_id,enabled) VALUES(?,?)",
       (module_id,time.time())); c.commit()
     return {"module_id":module_id,"enabled":True}
 
@@ -155,7 +181,9 @@ async def chat(x:Chat):
     agent=x.agent if x.agent in AGENTS else "general"
     enabled={r["module_id"] for r in c.execute("SELECT module_id FROM enabled_modules")}
     selected=[m for m in x.module_ids if m in enabled]
-    module_context="\nEnabled user-selected modules: "+", ".join(selected) if selected else ""
+    custom_rows=c.execute("SELECT id,name,description,agent FROM custom_modules WHERE id IN (%s)" % (",".join("?" for _ in selected) or "NULL"),selected).fetchall()
+    custom_context="\n".join(f"- {r['name']}: {r['description']}" for r in custom_rows)
+    module_context=("\nEnabled user-selected modules: "+", ".join(selected)+("\nModule capabilities:\n"+custom_context if custom_context else "")) if selected else ""
     answer=await model([
       {"role":"system","content":SYSTEM+"\nActive specialist: "+AGENTS[agent]+module_context+("\nRelevant memory:\n"+mem if mem else "")},
       {"role":"user","content":x.message}])
