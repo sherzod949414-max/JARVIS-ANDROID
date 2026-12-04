@@ -1,4 +1,19 @@
 services:
+  - type: web
+    name: omnia-agent-core
+    runtime: python
+    plan: free
+    rootDir: omnia-core
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_BASE_URL
+        value: https://api.openai.com/v1
+      - key: AI_MODEL
+        value: gpt-4.1
   - type: worker
     name: signal-ai-telegram
     runtime: docker
