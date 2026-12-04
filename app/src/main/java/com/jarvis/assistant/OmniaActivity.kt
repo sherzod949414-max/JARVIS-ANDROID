@@ -16,7 +16,10 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
-import kotlin.concurrent.thread
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.RejectedExecutionException
 
 class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var feed: LinearLayout
@@ -25,6 +28,23 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var prefs: android.content.SharedPreferences
     private var tts: TextToSpeech? = null
     private var selectedAgent = "general"
+    // Bounded background I/O keeps network work away from the UI thread.
+    private val io = ThreadPoolExecutor(3, 3, 30L, TimeUnit.SECONDS,
+        LinkedBlockingQueue(32), ThreadPoolExecutor.AbortPolicy())
+    @Volatile private var activityDestroyed = false
+
+    private fun runIo(task: () -> Unit) {
+        try {
+            io.execute { if (!activityDestroyed) task() }
+        } catch (_: RejectedExecutionException) {
+            runOnUiThread {
+                if (!activityDestroyed) {
+                    status.text = "BAND • QAYTA URINIB KO‘RING"
+                    Toast.makeText(this, "OMNIA band. Birozdan keyin qayta urinib ko‘ring.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
     private val navy = Color.rgb(10, 16, 31)
     private val panel = Color.rgb(22, 32, 53)
     private val cyan = Color.rgb(74, 220, 235)
@@ -147,10 +167,10 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         status.text = "OMNIA IS THINKING…"
-        thread {
+        runIo {
             try {
                 val conn = (URL("$apiBase/chat").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"; connectTimeout = 15000; readTimeout = 60000
+                    requestMethod = "POST"; connectTimeout = 10000; readTimeout = 45000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                 }
@@ -161,7 +181,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                 val json = JSONObject(response)
                 val answer = json.optString("answer", json.optString("response", json.optString("reply", response)))
                 addMessage("OMNIA", answer, false)
-                tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "omnia-reply")
+                runOnUiThread { if (!activityDestroyed) tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "omnia-reply") }
                 runOnUiThread { status.text = "PERSONAL AI • READY" }
             } catch (e: Exception) {
                 addMessage("OMNIA", "Server bilan bog‘lanishda xatolik: ${e.message}. Server manzili va internetni tekshiring.", false)
@@ -187,7 +207,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         thread {
             try {
                 val conn = (URL("$apiBase/plan").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"; connectTimeout = 15000; readTimeout = 90000
+                    requestMethod = "POST"; connectTimeout = 10000; readTimeout = 60000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                 }
@@ -269,7 +289,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         thread {
             try {
                 val conn = (URL("$apiBase/memory?limit=30").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"; connectTimeout = 12000; readTimeout = 20000
+                    requestMethod = "GET"; connectTimeout = 8000; readTimeout = 15000
                 }
                 val raw = conn.inputStream.bufferedReader().use { it.readText() }
                 val rows = org.json.JSONArray(raw)
@@ -307,7 +327,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             try {
                 val url = URL("$apiBase/search?q=" + android.net.Uri.encode(q) + "&limit=6")
                 val conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"; connectTimeout = 15000; readTimeout = 25000
+                    requestMethod = "GET"; connectTimeout = 8000; readTimeout = 20000
                 }
                 val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
                 val raw = stream.bufferedReader().use { it.readText() }
@@ -339,6 +359,8 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        activityDestroyed = true
+        io.shutdownNow()
         tts?.stop(); tts?.shutdown()
         super.onDestroy()
     }
