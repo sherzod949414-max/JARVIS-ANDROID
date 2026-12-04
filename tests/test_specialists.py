@@ -1,7 +1,7 @@
 import unittest
 
 from specialists import SPECIALISTS
-from knowledge import parse_search_results
+from knowledge import parse_search_results, reconstruct_abstract, openalex_record_to_knowledge
 
 
 class SpecialistCatalogTests(unittest.TestCase):
@@ -35,3 +35,32 @@ class SearchParserTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OpenKnowledgeTests(unittest.TestCase):
+    def test_reconstructs_inverted_abstract_index(self):
+        index = {"world": [1], "Hello": [0], "again": [2]}
+        self.assertEqual(reconstruct_abstract(index), "Hello world again")
+
+    def test_accepts_cc_by_and_keeps_attribution(self):
+        work = {
+            "title": "Open research",
+            "publication_year": 2025,
+            "doi": "https://doi.org/10.1234/example",
+            "authorships": [{"author": {"display_name": "A. Researcher"}}],
+            "primary_location": {
+                "license": "cc-by",
+                "landing_page_url": "https://example.org/paper",
+                "source": {"display_name": "Open Journal"}
+            },
+            "abstract_inverted_index": {"Useful": [0], "finding.": [1]}
+        }
+        item = openalex_record_to_knowledge(work)
+        self.assertIsNotNone(item)
+        self.assertIn("A. Researcher", item["source"])
+        self.assertIn("CC-BY", item["source"])
+        self.assertIn("Useful finding.", item["snippet"])
+
+    def test_rejects_non_cc_by_content(self):
+        work = {"title": "Restricted", "primary_location": {"license": "cc-by-nc", "landing_page_url": "https://example.org"}}
+        self.assertIsNone(openalex_record_to_knowledge(work))
