@@ -20,7 +20,7 @@ An extensible Android AI assistant with a central agent backend and a growing sp
 
 ## Capability catalog
 
-The backend currently exposes **94 declarative capability modules** across AI, research, cybersecurity, software engineering, business, finance, science, education, health information, legal document support, media, robotics, devices, automation and productivity.
+The backend currently exposes **94 declarative capability modules** and a searchable directory of **1,000 specialist role profiles** across AI, research, cybersecurity, software engineering, business, finance, science, education, health information, legal document support, media, robotics, devices, automation and productivity.
 
 The catalog is extensible through the module API. A catalog entry describes a capability; it does not mean the external service, hardware integration or autonomous execution is already implemented. Each integration requires code, credentials where applicable, permission checks, tests and user approval.
 
