@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 import httpx
 from modules import MODULES
 from specialists import SPECIALISTS
+from registry_100k import list_profiles as list_100k_profiles, profile_count as count_100k_profiles
 from knowledge import parse_search_results, research_query, openalex_record_to_knowledge
 
 DB = os.getenv("OMNIA_DB", "omnia_memory.sqlite3")
@@ -289,6 +290,17 @@ def agents(q: Optional[str]=None, category: Optional[str]=None, offset: int=0, l
     if category:
         rows=[r for r in rows if r["category"].casefold()==category.casefold()]
     return {"total":len(rows),"offset":offset,"limit":limit,"agents":rows[offset:offset+limit]}
+
+
+@app.get("/agent-registry")
+def agent_registry(q: Optional[str]=None, category: Optional[str]=None,
+                   offset: int=0, limit: int=100):
+    """Paginated virtual registry of 100,000 specialist-capability profiles."""
+    result = list_100k_profiles(offset=offset, limit=limit, q=q, category=category)
+    result["registry"] = "OMNIA-100K"
+    result["generated_profile_count"] = count_100k_profiles()
+    result["note"] = "Profiles are generated from specialist roles and capability templates; they are not separately trained or always-running agents."
+    return result
 
 
 
