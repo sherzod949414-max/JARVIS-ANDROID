@@ -117,6 +117,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun addMessage(who: String, text: String, user: Boolean) {
         runOnUiThread {
+            if (activityDestroyed) return@runOnUiThread
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(14, 10, 14, 10)
