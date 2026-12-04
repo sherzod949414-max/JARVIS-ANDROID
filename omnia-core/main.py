@@ -1,0 +1,135 @@
+import os, json, sqlite3, time
+from typing import Optional
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+import httpx
+
+DB = os.getenv("OMNIA_DB", "omnia_memory.sqlite3")
+AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.openai.com/v1")
+AI_API_KEY = os.getenv("AI_API_KEY", "")
+AI_MODEL = os.getenv("AI_MODEL", "gpt-4.1")
+
+app = FastAPI(title="OMNIA Agent Core", version="0.2.1")
+
+def db():
+    c = sqlite3.connect(DB)
+    c.row_factory = sqlite3.Row
+    c.executescript("""
+    CREATE TABLE IF NOT EXISTS memory(id INTEGER PRIMARY KEY, created REAL, kind TEXT, content TEXT);
+    CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY, created REAL, updated REAL,
+      title TEXT, status TEXT, plan TEXT, result TEXT);
+    CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, job_id INTEGER, created REAL, event TEXT);
+    """)
+    return c
+
+class Chat(BaseModel):
+    message: str = Field(min_length=1, max_length=12000)
+    remember: bool = False
+class Note(BaseModel):
+    content: str = Field(min_length=1, max_length=12000)
+    kind: str = "note"
+class Goal(BaseModel):
+    title: str = Field(min_length=1, max_length=1000)
+class JobStatus(BaseModel):
+    status: str
+    result: str = ""
+
+SYSTEM = """You are OMNIA, a capable personal AI assistant. Reply in Uzbek unless asked otherwise.
+Be accurate, useful and transparent. For complex goals, create ordered actionable plans.
+Never claim an external action was completed unless a connected tool confirms it.
+Require explicit confirmation before purchases, payments, sending messages, deleting data,
+trading, or changing device/account settings. Never request passwords or secret codes.
+If browsing, live data, or a tool is unavailable, state that clearly."""
+
+async def model(messages):
+    if not AI_API_KEY:
+        raise HTTPException(503, "AI_API_KEY serverda sozlanmagan")
+    async with httpx.AsyncClient(timeout=75) as client:
+        r = await client.post(AI_BASE_URL.rstrip("/") + "/chat/completions",
+          headers={"Authorization": f"Bearer {AI_API_KEY}"},
+          json={"model": AI_MODEL, "messages": messages, "temperature": 0.25})
+    if r.status_code >= 400:
+        raise HTTPException(502, "AI provider error: " + r.text[:300])
+    return r.json()["choices"][0]["message"]["content"]
+
+@app.get("/health")
+def health():
+    return {"ok": True, "service": "OMNIA Agent Core", "version": "0.2.1",
+            "ai_connected": bool(AI_API_KEY)}
+
+@app.post("/chat")
+async def chat(x: Chat):
+    c = db()
+    rows = c.execute("SELECT kind,content FROM memory ORDER BY id DESC LIMIT 15").fetchall()
+    mem = "\n".join(f"- [{r['kind']}] {r['content']}" for r in rows)
+    answer = await model([
+      {"role":"system","content":SYSTEM + ("\nRelevant memory:\n"+mem if mem else "")},
+      {"role":"user","content":x.message}])
+    if x.remember:
+        c.execute("INSERT INTO memory(created,kind,content) VALUES(?,?,?)",
+          (time.time(),"conversation",f"User: {x.message}\nOMNIA: {answer}"))
+        c.commit()
+    return {"answer": answer, "model": AI_MODEL}
+
+@app.post("/memory")
+def add_memory(x: Note):
+    c=db(); cur=c.execute("INSERT INTO memory(created,kind,content) VALUES(?,?,?)",
+      (time.time(),x.kind,x.content)); c.commit()
+    return {"id":cur.lastrowid,"saved":True}
+
+@app.get("/memory")
+def get_memory(q: Optional[str]=None, limit: int=50):
+    c=db(); limit=max(1,min(limit,200))
+    sql="SELECT * FROM memory"; args=[]
+    if q: sql+=" WHERE content LIKE ?"; args.append(f"%{q}%")
+    sql+=" ORDER BY id DESC LIMIT ?"; args.append(limit)
+    return [dict(r) for r in c.execute(sql,args).fetchall()]
+
+@app.delete("/memory/{memory_id}")
+def delete_memory(memory_id:int):
+    c=db(); cur=c.execute("DELETE FROM memory WHERE id=?",(memory_id,)); c.commit()
+    if not cur.rowcount: raise HTTPException(404,"Memory not found")
+    return {"deleted":True}
+
+@app.post("/plan")
+async def create_plan(x: Goal):
+    raw=await model([
+      {"role":"system","content":SYSTEM+"""
+Return JSON only: {"summary":"...","steps":[{"title":"...","detail":"...","needs_user_approval":false}],"risks":["..."]}.
+This endpoint plans only. Do not execute any external action. Flag irreversible/external actions for approval."""},
+      {"role":"user","content":"Maqsad: "+x.title}])
+    try:
+        plan=json.loads(raw)
+        if not isinstance(plan.get("steps"),list): raise ValueError()
+    except Exception:
+        plan={"summary":"AI reja matni","steps":[{"title":"Tekshirish","detail":raw,"needs_user_approval":False}],
+              "risks":["Model javobi JSON emas; qo‘lda tekshiring."]}
+    c=db(); now=time.time()
+    cur=c.execute("INSERT INTO jobs(created,updated,title,status,plan,result) VALUES(?,?,?,?,?,?)",
+      (now,now,x.title,"planned",json.dumps(plan,ensure_ascii=False),""))
+    jid=cur.lastrowid
+    c.execute("INSERT INTO events(job_id,created,event) VALUES(?,?,?)",(jid,now,"Plan created; no external action executed"))
+    c.commit()
+    return {"job_id":jid,"status":"planned","plan":plan,"execution":"not_started"}
+
+@app.get("/jobs")
+def jobs():
+    c=db()
+    return [dict(r) for r in c.execute("SELECT * FROM jobs ORDER BY id DESC LIMIT 100").fetchall()]
+
+@app.patch("/jobs/{job_id}")
+def update_job(job_id:int, x:JobStatus):
+    if x.status not in {"planned","in_progress","blocked","done","cancelled"}:
+        raise HTTPException(400,"Invalid status")
+    c=db(); now=time.time()
+    cur=c.execute("UPDATE jobs SET status=?,result=?,updated=? WHERE id=?",
+      (x.status,x.result,now,job_id))
+    if not cur.rowcount: raise HTTPException(404,"Job not found")
+    c.execute("INSERT INTO events(job_id,created,event) VALUES(?,?,?)",
+      (job_id,now,"Status changed: "+x.status)); c.commit()
+    return {"updated":True,"status":x.status}
+
+@app.get("/jobs/{job_id}/events")
+def job_events(job_id:int):
+    c=db()
+    return [dict(r) for r in c.execute("SELECT * FROM events WHERE job_id=? ORDER BY id",(job_id,)).fetchall()]
