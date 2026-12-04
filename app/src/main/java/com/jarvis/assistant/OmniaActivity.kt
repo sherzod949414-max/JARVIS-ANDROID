@@ -141,7 +141,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 val response = conn.inputStream.bufferedReader().use { it.readText() }
                 val json = JSONObject(response)
-                val answer = json.optString("response", json.optString("reply", response))
+                val answer = json.optString("answer", json.optString("response", json.optString("reply", response)))
                 addMessage("OMNIA", answer, false)
                 tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "omnia-reply")
                 runOnUiThread { status.text = "PERSONAL AI • READY" }
