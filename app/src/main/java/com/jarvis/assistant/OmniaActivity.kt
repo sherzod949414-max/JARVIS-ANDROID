@@ -58,7 +58,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
 
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 14, 0, 10) }
         actionButton(actions, "Ovoz", ::listen)
-        actionButton(actions, "Reja", { sendSpecial("Ushbu maqsadim uchun aniq bosqichma-bosqich reja tuz: ") })
+        actionButton(actions, "Reja", { createPlanFromInput() })
         actionButton(actions, "Qidiruv", { webSearch() })
         actionButton(actions, "Sozlama", { configureApi() })
         root.addView(actions)
@@ -147,6 +147,60 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                 runOnUiThread { status.text = "PERSONAL AI • READY" }
             } catch (e: Exception) {
                 addMessage("OMNIA", "Server bilan bog‘lanishda xatolik: ${e.message}. Server manzili va internetni tekshiring.", false)
+                runOnUiThread { status.text = "SERVER CONNECTION NEEDED" }
+            }
+        }
+    }
+
+    private fun createPlanFromInput() {
+        val goal = input.text.toString().trim()
+        if (goal.isBlank()) {
+            input.hint = "Avval maqsadingizni yozing, keyin Reja bosing"
+            input.requestFocus()
+            return
+        }
+        if (apiBase.isBlank()) {
+            addMessage("OMNIA", "Reja tuzish uchun avval Sozlama orqali OMNIA API server manzilini ulang.", false)
+            return
+        }
+        input.setText("")
+        addMessage("SIZ", "Maqsad uchun reja: $goal", true)
+        status.text = "REJA TUZILMOQDA…"
+        thread {
+            try {
+                val conn = (URL("$apiBase/plan").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"; connectTimeout = 15000; readTimeout = 90000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                val body = JSONObject().put("title", goal).toString()
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+                val raw = stream.bufferedReader().use { it.readText() }
+                if (conn.responseCode !in 200..299) throw Exception(raw.take(400))
+                val json = JSONObject(raw)
+                val plan = json.optJSONObject("plan")
+                val answer = buildString {
+                    append("REJA #").append(json.optInt("job_id")).append("\\n")
+                    append(plan?.optString("summary", "Maqsad uchun reja tayyor.") ?: "Reja tayyor.")
+                    val steps = plan?.optJSONArray("steps")
+                    if (steps != null) for (i in 0 until steps.length()) {
+                        val step = steps.optJSONObject(i) ?: continue
+                        append("\\n\\n").append(i + 1).append(". ").append(step.optString("title"))
+                        append("\\n").append(step.optString("detail"))
+                        if (step.optBoolean("needs_user_approval")) append("\\n(Tasdiq talab qilinadi)")
+                    }
+                    val risks = plan?.optJSONArray("risks")
+                    if (risks != null && risks.length() > 0) {
+                        append("\\n\\nXAVFLAR:")
+                        for (i in 0 until risks.length()) append("\\n• ").append(risks.optString(i))
+                    }
+                    append("\\n\\nReja saqlandi. Tashqi amallar avtomatik bajarilmadi.")
+                }
+                addMessage("OMNIA • REJA", answer, false)
+                runOnUiThread { status.text = "PERSONAL AI • READY" }
+            } catch (e: Exception) {
+                addMessage("OMNIA", "Reja tuzishda xatolik: ${e.message}", false)
                 runOnUiThread { status.text = "SERVER CONNECTION NEEDED" }
             }
         }
