@@ -109,7 +109,7 @@ def health():
     enabled=c.execute("SELECT COUNT(*) n FROM enabled_modules").fetchone()["n"]
     return {"ok":True,"service":"OMNIA Unlimited Agent Core","version":APP_VERSION,
             "ai_connected":bool(AI_API_KEY),"model":AI_MODEL if AI_API_KEY else None,
-            "module_catalog_size":len(MODULES),"enabled_modules":enabled}
+            "module_catalog_size":len(MODULES),"specialist_directory_size":len(SPECIALISTS),"enabled_modules":enabled}
 
 @app.get("/diagnostics")
 def diagnostics():
@@ -117,7 +117,7 @@ def diagnostics():
     return {"status":"ready" if AI_API_KEY else "needs_configuration",
       "api_key_configured":bool(AI_API_KEY),"provider_base_url":AI_BASE_URL,
       "model":AI_MODEL,"database":"sqlite","database_readable":True,
-      "agents":len(AGENTS),"available_modules":len(MODULES),
+      "agents":len(AGENTS),"specialists":len(SPECIALISTS),"available_modules":len(MODULES),
       "enabled_modules":c.execute("SELECT COUNT(*) n FROM enabled_modules").fetchone()["n"],
       "limitations":["No autonomous arbitrary code execution","External integrations require setup and user approval",
                      "Model training is not performed by this service"]}
