@@ -59,6 +59,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 14, 0, 10) }
         actionButton(actions, "Ovoz", ::listen)
         actionButton(actions, "Reja", { createPlanFromInput() })
+        actionButton(actions, "Xotira", { openMemory() })
         actionButton(actions, "Qidiruv", { webSearch() })
         actionButton(actions, "Sozlama", { configureApi() })
         root.addView(actions)
@@ -137,7 +138,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                     setRequestProperty("Content-Type", "application/json")
                 }
                 val body = JSONObject().put("message", prompt)
-                    .put("user_id", "android-owner").toString()
+                    .put("user_id", "android-owner").put("remember", true).toString()
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 val response = conn.inputStream.bufferedReader().use { it.readText() }
                 val json = JSONObject(response)
@@ -242,7 +243,81 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun openMemory() {
+        if (apiBase.isBlank()) {
+            addMessage("OMNIA", "Xotira serveri uchun avval Sozlama orqali API manzilini ulang.", false)
+            return
+        }
+        status.text = "XOTIRA YUKLANMOQDA…"
+        thread {
+            try {
+                val conn = (URL("$apiBase/memory?limit=30").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"; connectTimeout = 12000; readTimeout = 20000
+                }
+                val raw = conn.inputStream.bufferedReader().use { it.readText() }
+                val rows = org.json.JSONArray(raw)
+                val text = buildString {
+                    append("SAQLANGAN XOTIRA (").append(rows.length()).append(")\\n")
+                    if (rows.length() == 0) append("Hozircha xotira bo‘sh.")
+                    for (i in 0 until rows.length()) {
+                        val item = rows.optJSONObject(i) ?: continue
+                        append("\\n• ").append(item.optString("kind")).append(": ")
+                            .append(item.optString("content").take(500)).append("\\n")
+                    }
+                }
+                addMessage("OMNIA • XOTIRA", text, false)
+                runOnUiThread { status.text = "PERSONAL AI • READY" }
+            } catch (e: Exception) {
+                addMessage("OMNIA", "Xotirani olishda xatolik: ${e.message}", false)
+                runOnUiThread { status.text = "SERVER CONNECTION NEEDED" }
+            }
+        }
+    }
+
     private fun webSearch() {
+        val q = input.text.toString().trim().ifBlank {
+            prefs.getString("last_prompt", "sun'iy intellekt yangiliklari") ?: "sun'iy intellekt"
+        }
+        if (apiBase.isBlank()) {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                "https://www.google.com/search?q=" + android.net.Uri.encode(q))))
+            return
+        }
+        input.setText("")
+        addMessage("SIZ • QIDIRUV", q, true)
+        status.text = "INTERNETDAN QIDIRILMOQDA…"
+        thread {
+            try {
+                val url = URL("$apiBase/search?q=" + android.net.Uri.encode(q) + "&limit=6")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"; connectTimeout = 15000; readTimeout = 25000
+                }
+                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+                val raw = stream.bufferedReader().use { it.readText() }
+                if (conn.responseCode !in 200..299) throw Exception(raw.take(300))
+                val json = JSONObject(raw)
+                val results = json.optJSONArray("results")
+                val answer = buildString {
+                    append("QIDIRUV: ").append(q).append("\\n")
+                    if (results == null || results.length() == 0) append("Natija topilmadi.")
+                    else for (i in 0 until results.length()) {
+                        val item = results.optJSONObject(i) ?: continue
+                        append("\\n").append(i + 1).append(". ").append(item.optString("title"))
+                        append("\\n").append(item.optString("snippet"))
+                        append("\\n").append(item.optString("url")).append("\\n")
+                    }
+                    append("\\nManbalarni tekshirib chiqing; qidiruv natijalari xato bo‘lishi mumkin.")
+                }
+                addMessage("OMNIA • INTERNET", answer, false)
+                runOnUiThread { status.text = "PERSONAL AI • READY" }
+            } catch (e: Exception) {
+                addMessage("OMNIA", "Internet qidiruvida xatolik: ${e.message}", false)
+                runOnUiThread { status.text = "SEARCH FAILED" }
+            }
+        }
+    }
+
+
         val q = input.text.toString().trim().ifBlank { prefs.getString("last_prompt", "sun'iy intellekt yangiliklari") ?: "sun'iy intellekt" }
         startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(q))))
     }
