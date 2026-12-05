@@ -20,9 +20,9 @@ An extensible Android AI assistant with a central agent backend and a growing sp
 
 ## Capability catalog
 
-The backend currently exposes **94 declarative capability modules** and a directory of **1,000 specialist agent profiles** and a searchable directory of **1,000 specialist role profiles** across AI, research, cybersecurity, software engineering, business, finance, science, education, health information, legal document support, media, robotics, devices, automation and productivity.
+The backend currently exposes **94 declarative capability modules** and a directory of **2,780 specialist agent profiles** and a searchable directory of **2,780 specialist role profiles** across AI, research, cybersecurity, software engineering, business, finance, science, education, health information, legal document support, media, robotics, devices, automation and productivity.
 
-The original specialist directory is generated from 50 domain areas × 20 professional roles. A separate virtual registry combines those 1,000 roles with 100 capability templates, exposing 100,000 paginated specialist-capability profiles through `GET /agent-registry?offset=0&limit=100`. Use `GET /agents?offset=0&limit=100` to browse pages, `GET /agents?q=security` to search, and `GET /agents?category=Security` to filter. Chat requests can select a specialist by its returned `id` in the `agent` field. These profiles are routed through the configured model provider; they are not 1,000 separately trained models or 1,000 always-running processes.\n\nThe catalog is extensible through the module API. A catalog entry describes a capability; it does not mean the external service, hardware integration or autonomous execution is already implemented. Each integration requires code, credentials where applicable, permission checks, tests and user approval.
+The original specialist directory is generated from 50 domain areas × 20 professional roles. A separate virtual registry combines those 2,780 roles with 100 capability templates, exposing 278,000 paginated specialist-capability profiles through `GET /agent-registry?offset=0&limit=100`. Use `GET /agents?offset=0&limit=100` to browse pages, `GET /agents?q=security` to search, and `GET /agents?category=Security` to filter. Chat requests can select a specialist by its returned `id` in the `agent` field. These profiles are routed through the configured model provider; they are not 2,780 separately trained models or always-running processes.\n\nThe catalog is extensible through the module API. A catalog entry describes a capability; it does not mean the external service, hardware integration or autonomous execution is already implemented. Each integration requires code, credentials where applicable, permission checks, tests and user approval.
 
 ## Android app
 
@@ -48,5 +48,5 @@ gradle assembleDebug
 - The configured provider model is not an independently trained OMNIA foundation model.
 - Offline local-model inference is not yet implemented.
 - Android device control, email, calendar, robotics, smart-home and cloud integrations require separate connectors and explicit permissions.
-- The module catalog is not a claim that all 94 capabilities are fully operational.
+- The module catalog is not a claim that all 94 capability modules are fully operational.
 - High-impact actions must remain approval-gated and auditable.
