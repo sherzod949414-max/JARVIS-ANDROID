@@ -5,8 +5,8 @@ from knowledge import parse_search_results, reconstruct_abstract, openalex_recor
 
 
 class SpecialistCatalogTests(unittest.TestCase):
-    def test_two_thousand_one_hundred_eighty_unique_specialists(self):
-        self.assertEqual(len(SPECIALISTS), 2180)
+    def test_three_thousand_one_hundred_eighty_unique_specialists(self):
+        self.assertEqual(len(SPECIALISTS), 3180)
         ids = [item["id"] for item in SPECIALISTS]
         self.assertEqual(len(ids), len(set(ids)))
 
@@ -19,6 +19,18 @@ class SpecialistCatalogTests(unittest.TestCase):
     def test_second_generation_uses_new_domains(self):
         second_domains = {item["domain"] for item in SPECIALISTS if item.get("generation") == 2}
         self.assertEqual(len(second_domains), 50)
+
+    def test_generation_four_has_six_hundred_profiles_in_thirty_domains(self):
+        generation = [item for item in SPECIALISTS if item["id"].startswith("v4_")]
+        self.assertEqual(len(generation), 600)
+        self.assertEqual(len({item["domain"] for item in generation}), 30)
+        self.assertEqual(len({item["id"] for item in generation}), 600)
+
+    def test_generation_five_has_four_hundred_profiles_in_twenty_domains(self):
+        generation = [item for item in SPECIALISTS if item["id"].startswith("v5_")]
+        self.assertEqual(len(generation), 400)
+        self.assertEqual(len({item["domain"] for item in generation}), 20)
+        self.assertEqual(len({item["id"] for item in generation}), 400)
 
     def test_each_specialist_has_required_profile_fields(self):
         required = {"id", "name", "domain", "category", "role", "description"}
