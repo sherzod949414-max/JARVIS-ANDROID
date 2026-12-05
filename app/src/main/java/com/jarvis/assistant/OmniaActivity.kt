@@ -3,6 +3,7 @@ package com.jarvis.assistant
 import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
+import android.content.Context
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
@@ -11,12 +12,16 @@ import android.view.View
 import android.widget.*
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.RectF
 import android.text.InputType
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
-import kotlin.concurrent.thread
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -51,22 +56,68 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private val cyan = Color.rgb(74, 220, 235)
     private val white = Color.rgb(238, 245, 255)
     private val apiBase get() = prefs.getString("api_base", "")!!.trim().trimEnd('/')
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun checkServerStatus() {
+        if (apiBase.isBlank()) {
+            status.text = "SERVER NOT CONNECTED"
+            return
+        }
+        status.text = "SERVER TEKSHIRILMOQDA…"
+        runIo {
+            try {
+                val conn = (URL("$apiBase/health").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10000
+                    readTimeout = 20000
+                }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val raw = stream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                if (code !in 200..299) throw Exception("HTTP $code")
+                val health = JSONObject(raw)
+                val aiReady = health.optBoolean("ai_connected", false)
+                runOnUiThread {
+                    if (!activityDestroyed) status.text =
+                        if (aiReady) "SERVER ONLINE • AI READY"
+                        else "SERVER ONLINE • AI API KEY KERAK"
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    if (!activityDestroyed) status.text = "SERVER UYQUDA YOKI ULANISH YO‘Q"
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("omnia", MODE_PRIVATE)
+        if (prefs.getString("api_base", "").isNullOrBlank()) {
+            prefs.edit().putString("api_base", "https://omnia-core.onrender.com").apply()
+        }
         tts = TextToSpeech(this, this)
         buildUi()
+        checkServerStatus()
         addMessage("OMNIA", "Salom. Men OMNIA — shaxsiy AI yordamchingizman. Savol bering yoki vazifa bering. Ovoz, xotira, reja va internet qidiruvi bo‘limlari tayyor.", false)
     }
 
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 18, 18, 12)
+            setPadding(dp(16), dp(16), dp(16), dp(12))
             setBackgroundColor(navy)
         }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(14, 25, 44))
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.rgb(48, 91, 116))
+            }
+        }
         val title = TextView(this).apply {
             text = "OMNIA  ◉"; textSize = 28f; setTextColor(cyan)
             typeface = Typeface.DEFAULT_BOLD
@@ -76,15 +127,28 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         }
         header.addView(title)
         header.addView(status)
-        root.addView(header)
+        header.addView(OmniaOrbView(this), LinearLayout.LayoutParams(-1, dp(150)))
+        root.addView(header, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(10)
+        })
 
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 14, 0, 10) }
-        actionButton(actions, "Ovoz", ::listen)
-        actionButton(actions, "Reja", { createPlanFromInput() })
-        actionButton(actions, "Xotira", { openMemory() })
-        actionButton(actions, "Qidiruv", { webSearch() })
-        actionButton(actions, "Sozlama", { configureApi() })
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4), 0, dp(6))
+        }
+        actionButton(actions, "OVOZ", ::listen)
+        actionButton(actions, "REJA", { createPlanFromInput() })
+        actionButton(actions, "XOTIRA", { openMemory() })
         root.addView(actions)
+
+        val actions2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(2), 0, dp(8))
+        }
+        actionButton(actions2, "QIDIRUV", ::webSearch)
+        actionButton(actions2, "AGENT TANLASH", ::chooseAgent)
+        actionButton(actions2, "SOZLAMA", ::configureApi)
+        root.addView(actions2)
         val agentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actionButton(agentRow, "1 000 MUTAXASSIS", ::openSpecialists)
         actionButton(agentRow, "EKO TIZIM", ::openEcosystem)
@@ -115,10 +179,22 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun actionButton(parent: LinearLayout, label: String, action: () -> Unit) {
         val b = Button(this).apply {
-            text = label; textSize = 10f; setTextColor(cyan)
+            text = label
+            textSize = 9f
+            isAllCaps = false
+            setTextColor(cyan)
+            minHeight = dp(48)
+            setPadding(dp(4), dp(6), dp(4), dp(6))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(19, 37, 57))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(48, 91, 116))
+            }
             setOnClickListener { action() }
         }
-        parent.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
+        parent.addView(b, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+            setMargins(dp(3), dp(2), dp(3), dp(2))
+        })
     }
 
     private fun addMessage(who: String, text: String, user: Boolean) {
@@ -138,6 +214,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             card.addView(label); card.addView(body)
             val lp = LinearLayout.LayoutParams(-1, -2); lp.setMargins(0, 5, 0, 8)
             feed.addView(card, lp)
+            feed.post { (feed.parent as? ScrollView)?.fullScroll(View.FOCUS_DOWN) }
         }
     }
 
@@ -479,12 +556,21 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                 val body = JSONObject().put("message", prompt)
                     .put("user_id", "android-owner").put("remember", true).put("agent", selectedAgent).toString()
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                val response = conn.inputStream.bufferedReader().use { it.readText() }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val response = stream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                if (code !in 200..299) throw Exception("HTTP $code: " + response.take(240))
                 val json = JSONObject(response)
                 val answer = json.optString("answer", json.optString("response", json.optString("reply", response)))
+                if (answer.isBlank()) throw Exception("Server bo‘sh javob qaytardi")
                 addMessage("OMNIA", answer, false)
-                runOnUiThread { if (!activityDestroyed) tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "omnia-reply") }
-                runOnUiThread { status.text = "PERSONAL AI • READY" }
+                runOnUiThread {
+                    if (!activityDestroyed) {
+                        tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "omnia-reply")
+                        status.text = "PERSONAL AI • READY"
+                    }
+                }
             } catch (e: Exception) {
                 addMessage("OMNIA", "Server bilan bog‘lanishda xatolik: ${e.message}. Server manzili va internetni tekshiring.", false)
                 runOnUiThread { status.text = "SERVER CONNECTION NEEDED" }
@@ -506,7 +592,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         input.setText("")
         addMessage("SIZ", "Maqsad uchun reja: $goal", true)
         status.text = "REJA TUZILMOQDA…"
-        thread {
+        runIo {
             try {
                 val conn = (URL("$apiBase/plan").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"; connectTimeout = 10000; readTimeout = 60000
@@ -553,8 +639,13 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             inputType = InputType.TYPE_TEXT_VARIATION_URI
         }
         AlertDialogBuilder.show(this, field) {
-            prefs.edit().putString("api_base", field.text.toString().trim()).apply()
-            status.text = if (apiBase.isBlank()) "SERVER NOT CONNECTED" else "SERVER ADDRESS SAVED"
+            val entered = field.text.toString().trim().trimEnd('/')
+            if (entered.isNotBlank() && !entered.startsWith("https://")) {
+                Toast.makeText(this, "Xavfsizlik uchun HTTPS server manzilidan foydalaning.", Toast.LENGTH_LONG).show()
+                return@show
+            }
+            prefs.edit().putString("api_base", entered).apply()
+            checkServerStatus()
             Toast.makeText(this, "Server manzili saqlandi", Toast.LENGTH_SHORT).show()
         }
     }
@@ -588,7 +679,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         status.text = "XOTIRA YUKLANMOQDA…"
-        thread {
+        runIo {
             try {
                 val conn = (URL("$apiBase/memory?limit=30").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"; connectTimeout = 8000; readTimeout = 15000
@@ -625,7 +716,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         input.setText("")
         addMessage("SIZ • QIDIRUV", q, true)
         status.text = "INTERNETDAN QIDIRILMOQDA…"
-        thread {
+        runIo {
             try {
                 val url = URL("$apiBase/search?q=" + android.net.Uri.encode(q) + "&limit=6")
                 val conn = (url.openConnection() as HttpURLConnection).apply {
@@ -677,5 +768,50 @@ private object AlertDialogBuilder {
             .setPositiveButton("Saqlash") { _, _ -> save() }
             .setNegativeButton("Bekor qilish", null)
             .show()
+    }
+}
+
+
+/** Lightweight custom-drawn orb; no network calls or continuous animation loops. */
+private class OmniaOrbView(context: Context) : View(context) {
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f
+        color = Color.argb(150, 88, 220, 245)
+    }
+    private val core = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(190, 235, 248)
+        textAlign = Paint.Align.CENTER
+        textSize = 11f * resources.displayMetrics.density
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+    }
+    private val density = resources.displayMetrics.density
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height * 0.47f
+        val radius = minOf(width * 0.20f, height * 0.40f)
+        glow.shader = RadialGradient(cx, cy, radius * 1.7f,
+            intArrayOf(Color.argb(90, 25, 177, 226), Color.argb(0, 10, 16, 31)),
+            null, Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, radius * 1.7f, glow)
+        core.shader = RadialGradient(cx - radius * .25f, cy - radius * .30f, radius * 1.25f,
+            intArrayOf(Color.rgb(153, 248, 255), Color.rgb(38, 153, 204), Color.rgb(10, 35, 74)),
+            floatArrayOf(0f, .42f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, radius, core)
+        core.shader = null
+        canvas.drawCircle(cx, cy, radius * 1.22f, ring)
+        ring.strokeWidth = 1f
+        ring.color = Color.argb(90, 100, 225, 245)
+        canvas.drawCircle(cx, cy, radius * 1.43f, ring)
+        ring.color = Color.argb(150, 88, 220, 245)
+        canvas.drawArc(RectF(cx - radius * 1.55f, cy - radius * 1.55f,
+            cx + radius * 1.55f, cy + radius * 1.55f), 205f, 125f, false, ring)
+        canvas.drawArc(RectF(cx - radius * 1.55f, cy - radius * 1.55f,
+            cx + radius * 1.55f, cy + radius * 1.55f), 25f, 105f, false, ring)
+        canvas.drawText("O M N I A", cx, height - 5f * density, label)
     }
 }
