@@ -21,8 +21,10 @@ for domain, category in DOMAINS:
 from specialists_expansion import EXTRA_SPECIALISTS
 from specialists_pro import NEW_SPECIALISTS
 from knowledge_specialists import KNOWLEDGE_SPECIALISTS
+from frontier_specialists import FRONTIER_SPECIALISTS
 SPECIALISTS.extend(EXTRA_SPECIALISTS)
 SPECIALISTS.extend(NEW_SPECIALISTS)
 SPECIALISTS.extend(KNOWLEDGE_SPECIALISTS)
-assert len(SPECIALISTS) == 2140
-assert len({item["id"] for item in SPECIALISTS}) == 2140
+SPECIALISTS.extend(FRONTIER_SPECIALISTS)
+assert len(SPECIALISTS) == 2180
+assert len({item["id"] for item in SPECIALISTS}) == 2180
