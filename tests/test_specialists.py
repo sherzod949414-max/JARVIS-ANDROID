@@ -5,8 +5,8 @@ from knowledge import parse_search_results, reconstruct_abstract, openalex_recor
 
 
 class SpecialistCatalogTests(unittest.TestCase):
-    def test_two_thousand_one_hundred_unique_specialists(self):
-        self.assertEqual(len(SPECIALISTS), 2100)
+    def test_two_thousand_one_hundred_forty_unique_specialists(self):
+        self.assertEqual(len(SPECIALISTS), 2140)
         ids = [item["id"] for item in SPECIALISTS]
         self.assertEqual(len(ids), len(set(ids)))
 
