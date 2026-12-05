@@ -20,7 +20,9 @@ for domain, category in DOMAINS:
 # Second expansion: 1,000 additional specialist profiles across 50 new domains.
 from specialists_expansion import EXTRA_SPECIALISTS
 from specialists_pro import NEW_SPECIALISTS
+from knowledge_specialists import KNOWLEDGE_SPECIALISTS
 SPECIALISTS.extend(EXTRA_SPECIALISTS)
 SPECIALISTS.extend(NEW_SPECIALISTS)
-assert len(SPECIALISTS) == 2100
-assert len({item["id"] for item in SPECIALISTS}) == 2100
+SPECIALISTS.extend(KNOWLEDGE_SPECIALISTS)
+assert len(SPECIALISTS) == 2140
+assert len({item["id"] for item in SPECIALISTS}) == 2140
