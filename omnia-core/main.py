@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 import httpx
 from modules import MODULES
 from specialists import SPECIALISTS
+from knowledge_specialists import KNOWLEDGE_SPECIALISTS
 from registry_100k import list_profiles as list_100k_profiles, profile_count as count_100k_profiles
 from knowledge import parse_search_results, research_query, openalex_record_to_knowledge
 
@@ -86,6 +87,11 @@ class OpenKnowledgeRequest(BaseModel):
 class KnowledgeResearch(BaseModel):
     query: str = Field(default="", max_length=500)
     limit: int = Field(default=8, ge=1, le=10)
+
+class KnowledgeBatchResearch(BaseModel):
+    query: str = Field(min_length=2, max_length=500)
+    specialist_ids: list[str] = Field(default_factory=list, max_length=40)
+    limit: int = Field(default=5, ge=1, le=10)
 
 class Note(BaseModel):
     content: str = Field(min_length=1, max_length=12000)
@@ -390,7 +396,7 @@ def capabilities():
 
 @app.get("/agents")
 def agents(q: Optional[str]=None, category: Optional[str]=None, offset: int=0, limit: int=100):
-    """Paginated directory of 1,000 specialist profiles plus core agents."""
+    """Paginated directory of 2,140 specialist profiles plus core agents."""
     limit=max(1,min(limit,1000)); offset=max(0,offset)
     rows=[{**item,"type":"specialist"} for item in SPECIALISTS]
     rows += [{"id":k,"name":k.replace("_"," ").title(),"category":"Core","description":v,"type":"core"} for k,v in AGENTS.items()]
@@ -405,7 +411,7 @@ def agents(q: Optional[str]=None, category: Optional[str]=None, offset: int=0, l
 @app.get("/agent-registry")
 def agent_registry(q: Optional[str]=None, category: Optional[str]=None,
                    offset: int=0, limit: int=100):
-    """Paginated virtual registry of 100,000 specialist-capability profiles."""
+    """Paginated virtual registry of 214,000 specialist-capability profiles."""
     result = list_100k_profiles(offset=offset, limit=limit, q=q, category=category)
     result["registry"] = "OMNIA-100K"
     result["generated_profile_count"] = count_100k_profiles()
@@ -447,6 +453,56 @@ async def learn_from_openalex(agent_id: str, request: OpenKnowledgeRequest):
         "found":len(works),"eligible_cc_by":len(records),"saved":saved,"items":records,
         "source":"OpenAlex","license_policy":"Only CC-BY primary open-access records are imported; author and source attribution are retained.",
         "notice":"This adds sourced reference knowledge to OMNIA's database. It does not train or change the underlying model weights."}
+
+@app.get("/knowledge/specialists")
+def knowledge_specialists():
+    return {"count":len(KNOWLEDGE_SPECIALISTS),"specialists":KNOWLEDGE_SPECIALISTS,
+        "research_modes":["live_web_search","source_attributed_storage","batch_refresh"],
+        "note":"Search snippets are discovery leads, not verified facts. No model weights are trained."}
+
+@app.post("/knowledge/research/batch")
+async def research_knowledge_specialists(request: KnowledgeBatchResearch):
+    """Run a bounded web-search refresh across the selected knowledge specialists."""
+    profiles = {item["id"]: item for item in KNOWLEDGE_SPECIALISTS}
+    selected_ids = list(dict.fromkeys(request.specialist_ids)) if request.specialist_ids else list(profiles)
+    unknown = [sid for sid in selected_ids if sid not in profiles]
+    if unknown:
+        raise HTTPException(404, "Unknown knowledge specialist IDs: " + ", ".join(unknown[:10]))
+    semaphore = asyncio.Semaphore(4)
+    async with httpx.AsyncClient(timeout=25, follow_redirects=True,
+            headers={"User-Agent":"OMNIA-KnowledgeResearch/1.0"}) as client:
+        async def research_one(agent_id):
+            profile = profiles[agent_id]
+            query = f"{request.query} {profile['domain']} {profile['name']}"[:500]
+            async with semaphore:
+                try:
+                    response = await client.get("https://html.duckduckgo.com/html/", params={"q":query})
+                    response.raise_for_status()
+                    return agent_id, query, parse_search_results(response.text, request.limit), None
+                except Exception as exc:
+                    return agent_id, query, [], str(exc)[:180]
+        outcomes = await asyncio.gather(*(research_one(sid) for sid in selected_ids))
+    c = db(); now = time.time(); summaries = []; saved_total = 0
+    try:
+        for agent_id, query, items, error in outcomes:
+            saved = 0
+            for item in items:
+                c.execute("""INSERT INTO specialist_knowledge(agent_id,title,url,snippet,source,created)
+                    VALUES(?,?,?,?,?,?) ON CONFLICT(agent_id,url) DO UPDATE SET
+                    title=excluded.title,snippet=excluded.snippet,source=excluded.source,created=excluded.created""",
+                    (agent_id,item["title"],item["url"],item["snippet"],
+                     "DuckDuckGo search lead; original source not yet independently verified",now))
+                saved += 1
+            saved_total += saved
+            summaries.append({"agent_id":agent_id,"specialist":profiles[agent_id]["name"],
+                "query":query,"found":len(items),"saved":saved,"error":error})
+        c.commit()
+    finally:
+        c.close()
+    return {"requested":len(selected_ids),"completed":sum(not row["error"] for row in summaries),
+        "failed":sum(bool(row["error"]) for row in summaries),"saved_total":saved_total,
+        "results":summaries,"parallel_limit":4,
+        "notice":"Saved search results are discovery leads, not verified facts. Check original pages, dates, authority and licenses before relying on or reproducing content."}
 
 @app.get("/knowledge/{agent_id}")
 def get_specialist_knowledge(agent_id: str, limit: int = 30):
