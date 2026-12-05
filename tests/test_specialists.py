@@ -5,10 +5,20 @@ from knowledge import parse_search_results, reconstruct_abstract, openalex_recor
 
 
 class SpecialistCatalogTests(unittest.TestCase):
-    def test_exactly_one_thousand_unique_specialists(self):
-        self.assertEqual(len(SPECIALISTS), 1000)
+    def test_two_thousand_unique_specialists(self):
+        self.assertEqual(len(SPECIALISTS), 2000)
         ids = [item["id"] for item in SPECIALISTS]
         self.assertEqual(len(ids), len(set(ids)))
+
+
+    def test_second_generation_contains_one_thousand_profiles(self):
+        second = [item for item in SPECIALISTS if item.get("generation") == 2]
+        self.assertEqual(len(second), 1000)
+        self.assertEqual(len({item["id"] for item in second}), 1000)
+
+    def test_second_generation_uses_new_domains(self):
+        second_domains = {item["domain"] for item in SPECIALISTS if item.get("generation") == 2}
+        self.assertEqual(len(second_domains), 50)
 
     def test_each_specialist_has_required_profile_fields(self):
         required = {"id", "name", "domain", "category", "role", "description"}

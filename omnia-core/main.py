@@ -8,6 +8,11 @@ from specialists import SPECIALISTS
 from registry_100k import list_profiles as list_100k_profiles, profile_count as count_100k_profiles
 from knowledge import parse_search_results, research_query, openalex_record_to_knowledge
 
+from core_agents import (CORE_SYSTEM_AGENTS, plan_task as core_plan_task,
+    route_task as core_route_task, verify_output as core_verify_output,
+    security_check as core_security_check, estimate_budget as core_estimate_budget,
+    recovery_guidance as core_recovery_guidance, module_spec as core_module_spec)
+
 DB = os.getenv("OMNIA_DB", "omnia_memory.sqlite3")
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.openai.com/v1")
 AI_API_KEY = os.getenv("AI_API_KEY", "")
@@ -160,6 +165,89 @@ async def model(messages):
 
 
 
+
+@app.get("/core/agents")
+def core_agents_status():
+    """List operational system-agent components and their honest execution boundaries."""
+    return {"agents":CORE_SYSTEM_AGENTS,"count":len(CORE_SYSTEM_AGENTS),
+            "note":"These are software components around configured model providers, not separate trained models."}
+
+@app.post("/core/plan")
+def core_plan(payload: dict):
+    task=str(payload.get("task","")).strip()
+    if len(task)<5 or len(task)>12000: raise HTTPException(400,"task must contain 5..12000 characters")
+    return core_plan_task(task)
+
+@app.post("/core/route")
+def core_route(payload: dict):
+    task=str(payload.get("task","")).strip()
+    if len(task)<5 or len(task)>12000: raise HTTPException(400,"task must contain 5..12000 characters")
+    limit=max(1,min(int(payload.get("limit",6)),12))
+    return core_route_task(task,AGENTS,SPECIALISTS,limit)
+
+@app.post("/core/verify")
+def core_verify(payload: dict):
+    output=str(payload.get("output",""))
+    if len(output)>30000: raise HTTPException(400,"output is too large")
+    return core_verify_output(output,bool(payload.get("require_sources",False)))
+
+@app.post("/core/guardian/check")
+def core_guardian(payload: dict):
+    task=str(payload.get("task","")).strip()
+    if not task or len(task)>12000: raise HTTPException(400,"task is required")
+    return core_security_check(task)
+
+@app.post("/core/recovery")
+def core_recovery(payload: dict):
+    operation=str(payload.get("operation","unknown"))
+    attempt=int(payload.get("attempt",1))
+    return core_recovery_guidance(operation,attempt,bool(payload.get("side_effecting",False)))
+
+@app.post("/core/cost/estimate")
+def core_cost(payload: dict):
+    prompt=str(payload.get("prompt",""))
+    if len(prompt)>12000: raise HTTPException(400,"prompt is too large")
+    return core_estimate_budget(prompt,int(payload.get("requested_calls",1)))
+
+@app.post("/core/self-builder/spec")
+def core_self_builder(payload: dict):
+    name=str(payload.get("name","")).strip()
+    description=str(payload.get("description","")).strip()
+    if len(name)<3 or len(description)<10: raise HTTPException(400,"name and a 10+ character description are required")
+    try:
+        return core_module_spec(name,description,str(payload.get("category","Custom")))
+    except ValueError as exc:
+        raise HTTPException(400,str(exc))
+
+@app.get("/core/monitor")
+def core_monitor():
+    c=db()
+    try:
+        memory_count=c.execute("SELECT COUNT(*) n FROM memory").fetchone()["n"]
+        jobs_count=c.execute("SELECT COUNT(*) n FROM jobs").fetchone()["n"]
+        enabled=c.execute("SELECT COUNT(*) n FROM enabled_modules").fetchone()["n"]
+    finally:
+        c.close()
+    providers=provider_configs()
+    return {"agent":"monitoring_agent","status":"ready" if providers else "awaiting_provider_configuration",
+        "ai_provider_configured":bool(providers),"provider_count":len(providers),
+        "specialist_profiles":len(SPECIALISTS),"core_system_agents":len(CORE_SYSTEM_AGENTS),
+        "modules_available":len(MODULES),"modules_enabled":enabled,
+        "memory_records":memory_count,"jobs_recorded":jobs_count,"max_parallel_specialist_calls":4,
+        "limitations":["No live external-device control unless a connector is configured",
+                       "No autonomous arbitrary code execution","SQLite durability depends on hosting storage"]}
+
+@app.get("/core/memory/status")
+def core_memory_status():
+    c=db()
+    try:
+        row=c.execute("SELECT COUNT(*) n, MAX(created) last_created FROM memory").fetchone()
+        return {"agent":"memory_manager","backend":"sqlite","records":row["n"],
+                "last_saved_at":row["last_created"],"actions":["search","save","delete"],
+                "privacy":"Use the existing /memory endpoints; saving is explicit."}
+    finally:
+        c.close()
+
 @app.get("/models")
 def list_models():
     """Expose configured model names only; never expose credentials."""
@@ -202,7 +290,7 @@ def ecosystem():
     knowledge_agents = c.execute("SELECT COUNT(DISTINCT agent_id) n FROM specialist_knowledge").fetchone()["n"]
     knowledge_items = c.execute("SELECT COUNT(*) n FROM specialist_knowledge").fetchone()["n"]
     return {
-        "name": "OMNIA ULTRA", "version": APP_VERSION, "status": "operational" if AI_API_KEY else "awaiting_ai_configuration",
+        "name": "OMNIA ULTRA", "version": APP_VERSION, "status": "operational" if provider_configs() else "awaiting_ai_configuration",
         "core_agents": len(AGENTS), "specialists": len(SPECIALISTS), "modules_available": len(MODULES),
         "modules_enabled": enabled, "specialists_with_knowledge": knowledge_agents,
         "knowledge_sources_saved": knowledge_items, "memory": "SQLite", "orchestration": "multi-specialist model workflow",
@@ -222,18 +310,40 @@ async def orchestrate(x: OrchestrateRequest):
     async def consult(sid):
         profile = profiles[sid]
         c = db()
-        rows = c.execute("SELECT title,url,snippet FROM specialist_knowledge WHERE agent_id=? ORDER BY created DESC LIMIT 5", (sid,)).fetchall()
-        source_context = "\n".join(f"- {r['title']}: {r['snippet']} ({r['url']})" for r in rows)
-        return sid, await model([
+        try:
+            rows = c.execute("SELECT title,url,snippet FROM specialist_knowledge WHERE agent_id=? ORDER BY created DESC LIMIT 5", (sid,)).fetchall()
+            source_context = "\n".join(f"- {r['title']}: {r['snippet']} ({r['url']})" for r in rows)
+        finally:
+            c.close()
+        answer = await model([
             {"role":"system","content":SYSTEM+"\nYou are acting as "+profile["name"]+". Domain: "+profile["domain"]+". Role: "+profile["role"]+". Give an independent, practical analysis. State assumptions, risks and evidence gaps. Do not claim actions were executed.\nSaved source leads:\n"+source_context},
             {"role":"user","content":x.task}
         ])
+        return sid, answer
     try:
-        consultations = await asyncio.gather(*(consult(sid) for sid in unique_ids))
-        reports = [{"specialist_id":sid,"specialist":profiles[sid]["name"],"analysis":answer} for sid,answer in consultations]
+        # Bound parallel calls to protect the API and database under concurrent user load.
+        semaphore = asyncio.Semaphore(4)
+        async def bounded_consult(sid):
+            async with semaphore:
+                try:
+                    return await consult(sid)
+                except Exception as exc:
+                    return sid, None, str(exc)[:180]
+        outcomes = await asyncio.gather(*(bounded_consult(sid) for sid in unique_ids))
+        reports = []
+        failures = []
+        for outcome in outcomes:
+            if len(outcome) == 3:
+                sid, _, error = outcome
+                failures.append({"specialist_id":sid,"error":error})
+            else:
+                sid, answer = outcome
+                reports.append({"specialist_id":sid,"specialist":profiles[sid]["name"],"analysis":answer})
+        if len(reports) < 2:
+            raise HTTPException(502, "Fewer than two specialists completed successfully")
         synthesis = await model([
-            {"role":"system","content":SYSTEM+"\nYou are the OMNIA orchestration lead. Synthesize specialist reports: identify consensus, disagreements, actionable next steps, risks and what requires user approval. Clearly separate verified facts from assumptions."},
-            {"role":"user","content":"TASK:\n"+x.task+"\n\nSPECIALIST REPORTS:\n"+json.dumps(reports,ensure_ascii=False)}
+            {"role":"system","content":SYSTEM+"\nYou are the OMNIA orchestration lead. Synthesize specialist reports: identify consensus, disagreements, actionable next steps, risks and what requires user approval. Clearly separate verified facts from assumptions. Mention any specialists that failed."},
+            {"role":"user","content":"TASK:\n"+x.task+"\n\nSPECIALIST REPORTS:\n"+json.dumps(reports,ensure_ascii=False)+"\n\nSPECIALIST FAILURES:\n"+json.dumps(failures,ensure_ascii=False)}
         ])
     except HTTPException:
         raise
@@ -256,14 +366,14 @@ def health():
     c=db()
     enabled=c.execute("SELECT COUNT(*) n FROM enabled_modules").fetchone()["n"]
     return {"ok":True,"service":"OMNIA Unlimited Agent Core","version":APP_VERSION,
-            "ai_connected":bool(AI_API_KEY),"model":AI_MODEL if AI_API_KEY else None,
+            "ai_connected":bool(provider_configs()),"model":provider_configs()[0]["model"] if provider_configs() else None,
             "module_catalog_size":len(MODULES),"specialist_directory_size":len(SPECIALISTS),"enabled_modules":enabled}
 
 @app.get("/diagnostics")
 def diagnostics():
     c=db()
-    return {"status":"ready" if AI_API_KEY else "needs_configuration",
-      "api_key_configured":bool(AI_API_KEY),"provider_base_url":AI_BASE_URL,
+    return {"status":"ready" if provider_configs() else "needs_configuration",
+      "api_key_configured":bool(provider_configs()),"provider_base_url":AI_BASE_URL,
       "model":AI_MODEL,"database":"sqlite","database_readable":True,
       "agents":len(AGENTS),"specialists":len(SPECIALISTS),"available_modules":len(MODULES),
       "enabled_modules":c.execute("SELECT COUNT(*) n FROM enabled_modules").fetchone()["n"],

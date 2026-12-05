@@ -15,3 +15,10 @@ for domain, category in DOMAINS:
             "role": role_name,
             "description": f"{role_desc.capitalize()} within {domain}. Works with OMNIA CORE, states assumptions, produces verifiable deliverables, and requests approval before external or high-impact actions."
         })
+
+
+# Second expansion: 1,000 additional specialist profiles across 50 new domains.
+from specialists_expansion import EXTRA_SPECIALISTS
+SPECIALISTS.extend(EXTRA_SPECIALISTS)
+assert len(SPECIALISTS) == 2000
+assert len({item["id"] for item in SPECIALISTS}) == 2000
