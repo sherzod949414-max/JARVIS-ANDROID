@@ -396,7 +396,7 @@ def capabilities():
 
 @app.get("/agents")
 def agents(q: Optional[str]=None, category: Optional[str]=None, offset: int=0, limit: int=100):
-    """Paginated directory of 1,000 specialist profiles plus core agents."""
+    """Paginated directory of 2,140 specialist profiles plus core agents."""
     limit=max(1,min(limit,1000)); offset=max(0,offset)
     rows=[{**item,"type":"specialist"} for item in SPECIALISTS]
     rows += [{"id":k,"name":k.replace("_"," ").title(),"category":"Core","description":v,"type":"core"} for k,v in AGENTS.items()]
@@ -411,7 +411,7 @@ def agents(q: Optional[str]=None, category: Optional[str]=None, offset: int=0, l
 @app.get("/agent-registry")
 def agent_registry(q: Optional[str]=None, category: Optional[str]=None,
                    offset: int=0, limit: int=100):
-    """Paginated virtual registry of 100,000 specialist-capability profiles."""
+    """Paginated virtual registry of 214,000 specialist-capability profiles."""
     result = list_100k_profiles(offset=offset, limit=limit, q=q, category=category)
     result["registry"] = "OMNIA-100K"
     result["generated_profile_count"] = count_100k_profiles()
