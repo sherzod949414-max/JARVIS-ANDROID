@@ -1,6 +1,6 @@
-"""Virtual OMNIA profile registry, currently 200,000 entries.
+"""Virtual OMNIA profile registry, currently 214,000 entries.
 
-The registry composes the 2,000 specialist role profiles with 100
+The registry composes the 2,140 specialist role profiles with 100
 capability templates. Profiles are generated on demand; they are not 100,000
 independent models or always-running agents.
 """
