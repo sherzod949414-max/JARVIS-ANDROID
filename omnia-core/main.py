@@ -8,6 +8,11 @@ from specialists import SPECIALISTS
 from registry_100k import list_profiles as list_100k_profiles, profile_count as count_100k_profiles
 from knowledge import parse_search_results, research_query, openalex_record_to_knowledge
 
+from core_agents import (CORE_SYSTEM_AGENTS, plan_task as core_plan_task,
+    route_task as core_route_task, verify_output as core_verify_output,
+    security_check as core_security_check, estimate_budget as core_estimate_budget,
+    recovery_guidance as core_recovery_guidance, module_spec as core_module_spec)
+
 DB = os.getenv("OMNIA_DB", "omnia_memory.sqlite3")
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.openai.com/v1")
 AI_API_KEY = os.getenv("AI_API_KEY", "")
@@ -159,6 +164,89 @@ async def model(messages):
     raise HTTPException(502, "All configured AI providers failed: " + "; ".join(failures)[:500])
 
 
+
+
+@app.get("/core/agents")
+def core_agents_status():
+    """List operational system-agent components and their honest execution boundaries."""
+    return {"agents":CORE_SYSTEM_AGENTS,"count":len(CORE_SYSTEM_AGENTS),
+            "note":"These are software components around configured model providers, not separate trained models."}
+
+@app.post("/core/plan")
+def core_plan(payload: dict):
+    task=str(payload.get("task","")).strip()
+    if len(task)<5 or len(task)>12000: raise HTTPException(400,"task must contain 5..12000 characters")
+    return core_plan_task(task)
+
+@app.post("/core/route")
+def core_route(payload: dict):
+    task=str(payload.get("task","")).strip()
+    if len(task)<5 or len(task)>12000: raise HTTPException(400,"task must contain 5..12000 characters")
+    limit=max(1,min(int(payload.get("limit",6)),12))
+    return core_route_task(task,AGENTS,SPECIALISTS,limit)
+
+@app.post("/core/verify")
+def core_verify(payload: dict):
+    output=str(payload.get("output",""))
+    if len(output)>30000: raise HTTPException(400,"output is too large")
+    return core_verify_output(output,bool(payload.get("require_sources",False)))
+
+@app.post("/core/guardian/check")
+def core_guardian(payload: dict):
+    task=str(payload.get("task","")).strip()
+    if not task or len(task)>12000: raise HTTPException(400,"task is required")
+    return core_security_check(task)
+
+@app.post("/core/recovery")
+def core_recovery(payload: dict):
+    operation=str(payload.get("operation","unknown"))
+    attempt=int(payload.get("attempt",1))
+    return core_recovery_guidance(operation,attempt,bool(payload.get("side_effecting",False)))
+
+@app.post("/core/cost/estimate")
+def core_cost(payload: dict):
+    prompt=str(payload.get("prompt",""))
+    if len(prompt)>12000: raise HTTPException(400,"prompt is too large")
+    return core_estimate_budget(prompt,int(payload.get("requested_calls",1)))
+
+@app.post("/core/self-builder/spec")
+def core_self_builder(payload: dict):
+    name=str(payload.get("name","")).strip()
+    description=str(payload.get("description","")).strip()
+    if len(name)<3 or len(description)<10: raise HTTPException(400,"name and a 10+ character description are required")
+    try:
+        return core_module_spec(name,description,str(payload.get("category","Custom")))
+    except ValueError as exc:
+        raise HTTPException(400,str(exc))
+
+@app.get("/core/monitor")
+def core_monitor():
+    c=db()
+    try:
+        memory_count=c.execute("SELECT COUNT(*) n FROM memory").fetchone()["n"]
+        jobs_count=c.execute("SELECT COUNT(*) n FROM jobs").fetchone()["n"]
+        enabled=c.execute("SELECT COUNT(*) n FROM enabled_modules").fetchone()["n"]
+    finally:
+        c.close()
+    providers=provider_configs()
+    return {"agent":"monitoring_agent","status":"ready" if providers else "awaiting_provider_configuration",
+        "ai_provider_configured":bool(providers),"provider_count":len(providers),
+        "specialist_profiles":len(SPECIALISTS),"core_system_agents":len(CORE_SYSTEM_AGENTS),
+        "modules_available":len(MODULES),"modules_enabled":enabled,
+        "memory_records":memory_count,"jobs_recorded":jobs_count,"max_parallel_specialist_calls":4,
+        "limitations":["No live external-device control unless a connector is configured",
+                       "No autonomous arbitrary code execution","SQLite durability depends on hosting storage"]}
+
+@app.get("/core/memory/status")
+def core_memory_status():
+    c=db()
+    try:
+        row=c.execute("SELECT COUNT(*) n, MAX(created) last_created FROM memory").fetchone()
+        return {"agent":"memory_manager","backend":"sqlite","records":row["n"],
+                "last_saved_at":row["last_created"],"actions":["search","save","delete"],
+                "privacy":"Use the existing /memory endpoints; saving is explicit."}
+    finally:
+        c.close()
 
 @app.get("/models")
 def list_models():
