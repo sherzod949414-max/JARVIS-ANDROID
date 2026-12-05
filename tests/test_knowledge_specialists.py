@@ -28,3 +28,19 @@ class KnowledgeSpecialistTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FrontierSpecialistTests(unittest.TestCase):
+    def test_forty_frontier_profiles_are_registered(self):
+        from frontier_specialists import FRONTIER_SPECIALISTS
+        self.assertEqual(len(FRONTIER_SPECIALISTS), 40)
+        ids = {item["id"] for item in FRONTIER_SPECIALISTS}
+        self.assertEqual(len(ids), 40)
+        self.assertTrue(ids.issubset({item["id"] for item in SPECIALISTS}))
+
+    def test_frontier_profiles_have_generation_and_safety_boundaries(self):
+        from frontier_specialists import FRONTIER_SPECIALISTS
+        for item in FRONTIER_SPECIALISTS:
+            self.assertEqual(item["generation"], 4)
+            self.assertTrue(item["frontier_specialist"])
+            self.assertTrue(item["description"])
