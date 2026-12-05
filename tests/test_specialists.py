@@ -21,13 +21,13 @@ class SpecialistCatalogTests(unittest.TestCase):
         self.assertEqual(len(second_domains), 50)
 
     def test_generation_four_has_six_hundred_profiles_in_thirty_domains(self):
-        generation = [item for item in SPECIALISTS if item.get("generation") == 4]
+        generation = [item for item in SPECIALISTS if item["id"].startswith("v4_")]
         self.assertEqual(len(generation), 600)
         self.assertEqual(len({item["domain"] for item in generation}), 30)
         self.assertEqual(len({item["id"] for item in generation}), 600)
 
     def test_generation_five_has_four_hundred_profiles_in_twenty_domains(self):
-        generation = [item for item in SPECIALISTS if item.get("generation") == 5]
+        generation = [item for item in SPECIALISTS if item["id"].startswith("v5_")]
         self.assertEqual(len(generation), 400)
         self.assertEqual(len({item["domain"] for item in generation}), 20)
         self.assertEqual(len({item["id"] for item in generation}), 400)
