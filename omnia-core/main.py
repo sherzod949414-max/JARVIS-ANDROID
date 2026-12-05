@@ -202,7 +202,7 @@ def ecosystem():
     knowledge_agents = c.execute("SELECT COUNT(DISTINCT agent_id) n FROM specialist_knowledge").fetchone()["n"]
     knowledge_items = c.execute("SELECT COUNT(*) n FROM specialist_knowledge").fetchone()["n"]
     return {
-        "name": "OMNIA ULTRA", "version": APP_VERSION, "status": "operational" if AI_API_KEY else "awaiting_ai_configuration",
+        "name": "OMNIA ULTRA", "version": APP_VERSION, "status": "operational" if provider_configs() else "awaiting_ai_configuration",
         "core_agents": len(AGENTS), "specialists": len(SPECIALISTS), "modules_available": len(MODULES),
         "modules_enabled": enabled, "specialists_with_knowledge": knowledge_agents,
         "knowledge_sources_saved": knowledge_items, "memory": "SQLite", "orchestration": "multi-specialist model workflow",
@@ -222,18 +222,40 @@ async def orchestrate(x: OrchestrateRequest):
     async def consult(sid):
         profile = profiles[sid]
         c = db()
-        rows = c.execute("SELECT title,url,snippet FROM specialist_knowledge WHERE agent_id=? ORDER BY created DESC LIMIT 5", (sid,)).fetchall()
-        source_context = "\n".join(f"- {r['title']}: {r['snippet']} ({r['url']})" for r in rows)
-        return sid, await model([
+        try:
+            rows = c.execute("SELECT title,url,snippet FROM specialist_knowledge WHERE agent_id=? ORDER BY created DESC LIMIT 5", (sid,)).fetchall()
+            source_context = "\n".join(f"- {r['title']}: {r['snippet']} ({r['url']})" for r in rows)
+        finally:
+            c.close()
+        answer = await model([
             {"role":"system","content":SYSTEM+"\nYou are acting as "+profile["name"]+". Domain: "+profile["domain"]+". Role: "+profile["role"]+". Give an independent, practical analysis. State assumptions, risks and evidence gaps. Do not claim actions were executed.\nSaved source leads:\n"+source_context},
             {"role":"user","content":x.task}
         ])
+        return sid, answer
     try:
-        consultations = await asyncio.gather(*(consult(sid) for sid in unique_ids))
-        reports = [{"specialist_id":sid,"specialist":profiles[sid]["name"],"analysis":answer} for sid,answer in consultations]
+        # Bound parallel calls to protect the API and database under concurrent user load.
+        semaphore = asyncio.Semaphore(4)
+        async def bounded_consult(sid):
+            async with semaphore:
+                try:
+                    return await consult(sid)
+                except Exception as exc:
+                    return sid, None, str(exc)[:180]
+        outcomes = await asyncio.gather(*(bounded_consult(sid) for sid in unique_ids))
+        reports = []
+        failures = []
+        for outcome in outcomes:
+            if len(outcome) == 3:
+                sid, _, error = outcome
+                failures.append({"specialist_id":sid,"error":error})
+            else:
+                sid, answer = outcome
+                reports.append({"specialist_id":sid,"specialist":profiles[sid]["name"],"analysis":answer})
+        if len(reports) < 2:
+            raise HTTPException(502, "Fewer than two specialists completed successfully")
         synthesis = await model([
-            {"role":"system","content":SYSTEM+"\nYou are the OMNIA orchestration lead. Synthesize specialist reports: identify consensus, disagreements, actionable next steps, risks and what requires user approval. Clearly separate verified facts from assumptions."},
-            {"role":"user","content":"TASK:\n"+x.task+"\n\nSPECIALIST REPORTS:\n"+json.dumps(reports,ensure_ascii=False)}
+            {"role":"system","content":SYSTEM+"\nYou are the OMNIA orchestration lead. Synthesize specialist reports: identify consensus, disagreements, actionable next steps, risks and what requires user approval. Clearly separate verified facts from assumptions. Mention any specialists that failed."},
+            {"role":"user","content":"TASK:\n"+x.task+"\n\nSPECIALIST REPORTS:\n"+json.dumps(reports,ensure_ascii=False)+"\n\nSPECIALIST FAILURES:\n"+json.dumps(failures,ensure_ascii=False)}
         ])
     except HTTPException:
         raise
@@ -256,14 +278,14 @@ def health():
     c=db()
     enabled=c.execute("SELECT COUNT(*) n FROM enabled_modules").fetchone()["n"]
     return {"ok":True,"service":"OMNIA Unlimited Agent Core","version":APP_VERSION,
-            "ai_connected":bool(AI_API_KEY),"model":AI_MODEL if AI_API_KEY else None,
+            "ai_connected":bool(provider_configs()),"model":provider_configs()[0]["model"] if provider_configs() else None,
             "module_catalog_size":len(MODULES),"specialist_directory_size":len(SPECIALISTS),"enabled_modules":enabled}
 
 @app.get("/diagnostics")
 def diagnostics():
     c=db()
-    return {"status":"ready" if AI_API_KEY else "needs_configuration",
-      "api_key_configured":bool(AI_API_KEY),"provider_base_url":AI_BASE_URL,
+    return {"status":"ready" if provider_configs() else "needs_configuration",
+      "api_key_configured":bool(provider_configs()),"provider_base_url":AI_BASE_URL,
       "model":AI_MODEL,"database":"sqlite","database_readable":True,
       "agents":len(AGENTS),"specialists":len(SPECIALISTS),"available_modules":len(MODULES),
       "enabled_modules":c.execute("SELECT COUNT(*) n FROM enabled_modules").fetchone()["n"],
