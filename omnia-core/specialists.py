@@ -1,4 +1,4 @@
-"""Generated directory of 2,780 OMNIA specialist role profiles.
+"""Generated directory of 3,180 OMNIA specialist role profiles.
 These are role configurations routed through configured model providers, not separate trained models.
 """
 DOMAINS = [["AI Engineering","AI Platform"],["Machine Learning","AI Platform"],["Deep Learning","AI Platform"],["Natural Language Processing","AI Platform"],["Computer Vision","AI Platform"],["Speech Technology","AI Platform"],["Data Science","Data"],["Data Engineering","Data"],["Analytics","Data"],["Statistics","Science"],["Cyber Defense","Security"],["Cloud Security","Security"],["Application Security","Security"],["Digital Forensics","Security"],["Privacy Engineering","Security"],["Network Engineering","Infrastructure"],["Cloud Architecture","Infrastructure"],["DevOps","Development"],["Site Reliability","Infrastructure"],["Backend Engineering","Development"],["Frontend Engineering","Development"],["Android Development","Development"],["iOS Development","Development"],["Game Development","Development"],["QA Engineering","Development"],["Database Engineering","Data"],["UX Design","Creative"],["Product Design","Creative"],["Graphic Design","Creative"],["Video Production","Media"],["Audio Engineering","Media"],["Writing and Publishing","Media"],["Marketing","Business"],["Sales Operations","Business"],["Business Strategy","Business"],["Finance","Finance"],["Accounting","Finance"],["Risk Management","Finance"],["Economics","Finance"],["Legal Operations","Productivity"],["Education","Learning"],["Language Learning","Learning"],["Scientific Research","Science"],["Physics","Science"],["Chemistry","Science"],["Biology","Science"],["Environmental Science","Science"],["Mechanical Engineering","Engineering"],["Electrical Engineering","Engineering"],["Robotics","Engineering"]]
@@ -23,10 +23,12 @@ from specialists_pro import NEW_SPECIALISTS
 from knowledge_specialists import KNOWLEDGE_SPECIALISTS
 from frontier_specialists import FRONTIER_SPECIALISTS
 from specialists_expansion_v4 import EXTRA_SPECIALISTS_V4
+from specialists_expansion_v5 import EXTRA_SPECIALISTS_V5
 SPECIALISTS.extend(EXTRA_SPECIALISTS)
 SPECIALISTS.extend(NEW_SPECIALISTS)
 SPECIALISTS.extend(KNOWLEDGE_SPECIALISTS)
 SPECIALISTS.extend(FRONTIER_SPECIALISTS)
 SPECIALISTS.extend(EXTRA_SPECIALISTS_V4)
-assert len(SPECIALISTS) == 2780
-assert len({item["id"] for item in SPECIALISTS}) == 2780
+SPECIALISTS.extend(EXTRA_SPECIALISTS_V5)
+assert len(SPECIALISTS) == 3180
+assert len({item["id"] for item in SPECIALISTS}) == 3180
