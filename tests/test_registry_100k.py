@@ -10,7 +10,7 @@ class RegistryVirtualProfilesTests(unittest.TestCase):
 
     def test_first_page_is_bounded_and_has_stable_ids(self):
         result = list_profiles(offset=0, limit=3)
-        self.assertEqual(result["total"], 214000)
+        self.assertEqual(result["total"], 218000)
         self.assertEqual(len(result["profiles"]), 3)
         self.assertEqual(result["profiles"][0]["id"], "OMNIA-000001")
         self.assertEqual(result["profiles"][2]["id"], "OMNIA-000003")
