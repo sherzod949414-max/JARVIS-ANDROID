@@ -26,7 +26,7 @@ jobs:
         run: python -m pip install -r omnia-core/requirements.txt
       - name: Compile backend modules
         working-directory: omnia-core
-        run: python -m py_compile main.py specialists.py knowledge.py modules.py core_agents.py
+        run: python -m py_compile main.py specialists.py specialists_expansion.py knowledge.py modules.py core_agents.py
       - name: Run specialist and search tests
         working-directory: omnia-core
         run: PYTHONPATH=. python -m unittest discover -s ../tests -v
