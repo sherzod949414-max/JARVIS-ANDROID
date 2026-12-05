@@ -5,7 +5,7 @@ Extensible FastAPI backend for the OMNIA Android assistant.
 ## Included
 - OpenAI-compatible model adapters with parallel multi-provider consultation (`POST /multi-model`); provider URLs, model names and API keys are configured server-side
 - Model registry/status endpoint (`GET /models`) exposes model names only and never returns secrets
-- 3,180 specialist role profiles, including the 30 newly added domains (profiles share the configured model; they are not separately trained models)
+- 3,180 specialist role profiles, including 50 added domains across two expansions (profiles share the configured model; they are not separately trained models)
 - Separate SQLite knowledge records per specialist, with source URL, snippet and collection timestamp
 - OpenAlex ingestion (`POST /knowledge/{agent_id}/openalex`) imports attributed CC-BY open-access research metadata/abstracts into the chosen specialist knowledge base; non-CC-BY records are excluded
 - On-selection web research: searches for the chosen specialist and saves up to 8 discovery results; saved sources are added to that specialist's chat context
