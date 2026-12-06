@@ -818,6 +818,12 @@ async def execute_task(x: ExecuteRequest):
             failures.append({"specialist_id":sid,"error":str(outcome)[:180]})
         else:
             reports.append(outcome)
+            journal = db()
+            try:
+                journal.execute("INSERT INTO agent_memory(agent_id,created,content) VALUES(?,?,?)", (sid,time.time(),("Completed task: "+task+"\\nDeliverable: "+outcome["work"])[:12000]))
+                journal.commit()
+            finally:
+                journal.close()
     if len(reports) < 2:
         raise HTTPException(502, "At least two specialists must complete successfully; failures: "+json.dumps(failures))
     synthesis = await model([
