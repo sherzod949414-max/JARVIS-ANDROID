@@ -138,6 +138,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         }
         actionButton(actions, "OVOZ", ::listen)
         actionButton(actions, "REJA", { createPlanFromInput() })
+        actionButton(actions, "JAMOA ISHI", { executeTeamTask() })
         actionButton(actions, "XOTIRA", { openMemory() })
         root.addView(actions)
 
@@ -224,7 +225,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         input.setText("")
         addMessage("SIZ", text, true)
         prefs.edit().putString("last_prompt", text).apply()
-        askCore(text)
+        if (!handlePhoneIntent(text)) askCore(text)
     }
 
 
@@ -546,6 +547,106 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private fun sendSpecial(prefix: String) {
         input.setText(prefix)
         input.requestFocus()
+    }
+
+
+    private fun executeTeamTask() {
+        val task = input.text.toString().trim()
+        if (task.length < 5) {
+            Toast.makeText(this, "Jamoaviy ish uchun vazifani yozing.", Toast.LENGTH_SHORT).show()
+            input.requestFocus()
+            return
+        }
+        if (apiBase.isBlank()) {
+            addMessage("OMNIA", "Avval Sozlama orqali OMNIA serverini ulang.", false)
+            return
+        }
+        input.setText("")
+        addMessage("SIZ • JAMOA TOPSHIRIG‘I", task, true)
+        status.text = "MUTAXASSISLAR ISHLAMOQDA…"
+        runIo {
+            try {
+                val conn = (URL("$apiBase/execute").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"; connectTimeout = 10000; readTimeout = 180000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                conn.outputStream.use {
+                    it.write(JSONObject().put("task", task).put("max_specialists", 3).toString().toByteArray(Charsets.UTF_8))
+                }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val raw = stream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                if (code !in 200..299) throw Exception("HTTP $code: " + raw.take(300))
+                val result = JSONObject(raw)
+                val reports = result.optJSONArray("selected_specialists")
+                val answer = buildString {
+                    append("JAMOA ISHI • #").append(result.optInt("run_id")).append("\n")
+                    if (reports != null) for (i in 0 until reports.length()) {
+                        val item = reports.optJSONObject(i) ?: continue
+                        append("\n• ").append(item.optString("specialist"))
+                            .append(" (").append(item.optString("domain")).append(")")
+                    }
+                    append("\n\n").append(result.optString("final_result"))
+                    append("\n\n").append(result.optString("execution_boundary"))
+                }
+                addMessage("OMNIA • AGENTLAR JAMOASI", answer, false)
+                runOnUiThread {
+                    if (!activityDestroyed) {
+                        tts?.speak(result.optString("final_result"), TextToSpeech.QUEUE_FLUSH, null, "omnia-team")
+                        status.text = "JAMOA ISHI • TAYYOR"
+                    }
+                }
+            } catch (e: Exception) {
+                addMessage("OMNIA", "Jamoaviy topshiriq bajarilmadi: ${e.message}", false)
+                runOnUiThread { if (!activityDestroyed) status.text = "JAMOA XATOLIGI" }
+            }
+        }
+    }
+
+    private fun handlePhoneIntent(raw: String): Boolean {
+        val text = raw.trim()
+        val lower = text.lowercase(Locale.ROOT)
+        try {
+            when {
+                lower.startsWith("qo'ng'iroq qil ") || lower.startsWith("telefon qil ") -> {
+                    val number = text.substringAfter(' ').trim()
+                    val uri = android.net.Uri.parse("tel:" + android.net.Uri.encode(number))
+                    startActivity(Intent(Intent.ACTION_DIAL, uri))
+                    addMessage("OMNIA • TELEFON", "Telefon ilovasi ochildi. Qo‘ng‘iroqni o‘zingiz tasdiqlaysiz.", false)
+                    return true
+                }
+                lower.startsWith("xaritada ") || lower.startsWith("manzilni ko'rsat ") -> {
+                    val query = text.substringAfter(' ').trim()
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(query))))
+                    addMessage("OMNIA • XARITA", "Xarita ilovasi ochildi: $query", false)
+                    return true
+                }
+                lower.startsWith("brauzerda qidir ") || lower.startsWith("internetda qidir ") -> {
+                    val query = text.substringAfter(' ').trim()
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(query))))
+                    addMessage("OMNIA • BRAUZER", "Brauzerda qidiruv ochildi: $query", false)
+                    return true
+                }
+                lower.startsWith("sms yoz ") -> {
+                    val body = text.removeRange(0, 8).trim()
+                    startActivity(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")).putExtra("sms_body", body))
+                    addMessage("OMNIA • SMS", "SMS ilovasi ochildi. Xabarni yuborishdan oldin tekshirib, o‘zingiz tasdiqlang.", false)
+                    return true
+                }
+                lower.startsWith("email yoz ") -> {
+                    val body = text.removeRange(0, 10).trim()
+                    startActivity(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:")).putExtra(Intent.EXTRA_TEXT, body))
+                    addMessage("OMNIA • EMAIL", "Email ilovasi ochildi. Xatni tekshirib, o‘zingiz yuboring.", false)
+                    return true
+                }
+            }
+        } catch (e: Exception) {
+            addMessage("OMNIA • TELEFON", "Telefon ilovasini ochib bo‘lmadi: ${e.message}", false)
+            return true
+        }
+        return false
     }
 
     private fun askCore(prompt: String) {
