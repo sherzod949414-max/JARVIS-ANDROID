@@ -611,7 +611,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             when {
                 lower.startsWith("qo'ng'iroq qil ") || lower.startsWith("telefon qil ") -> {
-                    val number = text.substringAfter(' ').trim()
+                    val number = text.substringAfter("qil ").trim()
                     val uri = android.net.Uri.parse("tel:" + android.net.Uri.encode(number))
                     startActivity(Intent(Intent.ACTION_DIAL, uri))
                     addMessage("OMNIA • TELEFON", "Telefon ilovasi ochildi. Qo‘ng‘iroqni o‘zingiz tasdiqlaysiz.", false)
