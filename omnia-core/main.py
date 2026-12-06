@@ -592,11 +592,13 @@ async def chat(x:Chat):
     custom_context="\n".join(f"- {r['name']}: {r['description']}" for r in custom_rows)
     module_context=("\nEnabled user-selected modules: "+", ".join(selected)+("\nModule capabilities:\n"+custom_context if custom_context else "")) if selected else ""
     specialist = next((a for a in SPECIALISTS if a["id"] == agent), None)
+    agent_notes = c.execute("SELECT content FROM agent_memory WHERE agent_id=? ORDER BY id DESC LIMIT 8", (agent,)).fetchall()
+    agent_note_context = "\nPersistent notes for this agent:\n" + "\n".join("- " + row["content"] for row in agent_notes) if agent_notes else ""
     knowledge_rows = c.execute("SELECT title,url,snippet FROM specialist_knowledge WHERE agent_id=? ORDER BY created DESC LIMIT 8", (agent,)).fetchall() if specialist else []
     knowledge_context = "\nSpecialist saved web research (leads; verify dates and source reliability):\n" + "\n".join(f"- {r['title']}: {r['snippet']} [Source: {r['url']}]" for r in knowledge_rows) if knowledge_rows else ""
     specialist_prompt = (specialist["description"] + " Domain: " + specialist["domain"] + ". Role: " + specialist["role"] + ".") if specialist else AGENTS.get(agent, AGENTS["general"])
     answer=await model([
-      {"role":"system","content":SYSTEM+"\nActive specialist: "+specialist_prompt+knowledge_context+module_context+("\nRelevant memory:\n"+mem if mem else "")},
+      {"role":"system","content":SYSTEM+"\nActive specialist: "+specialist_prompt+knowledge_context+module_context+agent_note_context+("\nRelevant memory:\n"+mem if mem else "")},
       {"role":"user","content":x.message}])
     if x.remember:
         c.execute("INSERT INTO memory(created,kind,content) VALUES(?,?,?)",
