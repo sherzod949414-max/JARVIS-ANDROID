@@ -137,6 +137,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, dp(4), 0, dp(6))
         }
         actionButton(actions, "OVOZ", ::listen)
+        actionButton(actions, "FON OVOZI", ::toggleWakeWord)
         actionButton(actions, "REJA", { createPlanFromInput() })
         actionButton(actions, "JAMOA ISHI", { executeTeamTask() })
         actionButton(actions, "XOTIRA", { openMemory() })
@@ -756,6 +757,50 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             prefs.edit().putString("api_base", entered).apply()
             checkServerStatus()
             Toast.makeText(this, "Server manzili saqlandi", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+
+    private fun toggleWakeWord() {
+        if (android.os.Build.VERSION.SDK_INT >= 23 &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 902)
+            return
+        }
+        val running = getSharedPreferences("omnia", MODE_PRIVATE).getBoolean("wake_enabled", false)
+        val intent = Intent(this, OmniaWakeService::class.java)
+        if (running) {
+            stopService(intent)
+            prefs.edit().putBoolean("wake_enabled", false).apply()
+            addMessage("OMNIA • OVOZ", "Fon rejimidagi tinglash to‘xtatildi.", false)
+        } else {
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+                prefs.edit().putBoolean("wake_enabled", true).apply()
+                addMessage("OMNIA • OVOZ", "Fon rejimidagi uyg‘otish tinglashi yoqildi. Bildirishnoma doim ko‘rinadi. “OMNIA” deb murojaat qiling; buyruqni bajarishdan oldin ilovani ochib tasdiqlang.", false)
+            } catch (e: Exception) {
+                addMessage("OMNIA • OVOZ", "Fon tinglashni yoqib bo‘lmadi: ${e.message}", false)
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 902 && grantResults.isNotEmpty() &&
+            grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            toggleWakeWord()
+        } else if (requestCode == 902) {
+            addMessage("OMNIA • OVOZ", "Mikrofon ruxsatisiz fon tinglash ishlamaydi.", false)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        intent?.getStringExtra(OmniaWakeService.EXTRA_COMMAND)?.let { command ->
+            if (command.isNotBlank()) {
+                input.setText(command)
+                sendMessage()
+            }
         }
     }
 
