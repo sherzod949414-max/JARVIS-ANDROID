@@ -34,6 +34,8 @@ def db():
     CREATE TABLE IF NOT EXISTS custom_modules(id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL, agent TEXT NOT NULL, created REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS specialist_knowledge(id INTEGER PRIMARY KEY, agent_id TEXT NOT NULL, title TEXT NOT NULL, url TEXT NOT NULL, snippet TEXT NOT NULL, source TEXT NOT NULL, created REAL NOT NULL, UNIQUE(agent_id,url));
     CREATE TABLE IF NOT EXISTS ecosystem_runs(id INTEGER PRIMARY KEY, created REAL NOT NULL, task TEXT NOT NULL, specialists TEXT NOT NULL, result TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS agent_memory(id INTEGER PRIMARY KEY, agent_id TEXT NOT NULL, created REAL NOT NULL, content TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_agent_memory ON agent_memory(agent_id, created DESC);
     """)
     return c
 
