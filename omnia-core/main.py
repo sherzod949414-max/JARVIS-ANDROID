@@ -78,6 +78,11 @@ class ExecuteRequest(BaseModel):
     task: str = Field(min_length=5, max_length=12000)
     max_specialists: int = Field(default=6, ge=2, le=12)
 
+class AgentRunRequest(BaseModel):
+    task: str = Field(min_length=5, max_length=12000)
+    remember: bool = True
+
+
 class OrchestrateRequest(BaseModel):
     task: str = Field(min_length=5, max_length=12000)
     specialist_ids: list[str] = Field(min_length=2, max_length=12)
@@ -851,3 +856,47 @@ async def execute_task(x: ExecuteRequest):
             "requested_team_size":x.max_specialists,"max_parallel_calls":4,
             "execution":"completed_ai_workflow",
             "execution_boundary":"AI analysis and content generation completed; no external side effects or arbitrary code execution were performed."}
+
+@app.post("/agents/{agent_id}/run")
+async def run_one_specialist(agent_id: str, request: AgentRunRequest):
+    """Run one catalog specialist directly, with isolated saved context and optional memory."""
+    profile = next((item for item in SPECIALISTS if item["id"] == agent_id), None)
+    if profile is None:
+        raise HTTPException(404, "Unknown specialist ID")
+    task = request.task.strip()
+    safety = core_security_check(task)
+    if safety["decision"] == "blocked":
+        raise HTTPException(403, "Task blocked by OMNIA Security Guardian")
+    c = db()
+    try:
+        knowledge_rows = c.execute(
+            "SELECT title,url,snippet FROM specialist_knowledge WHERE agent_id=? ORDER BY created DESC LIMIT 8",
+            (agent_id,)).fetchall()
+        memory_rows = c.execute(
+            "SELECT content FROM agent_memory WHERE agent_id=? ORDER BY id DESC LIMIT 8",
+            (agent_id,)).fetchall()
+    finally:
+        c.close()
+    context = "\\n".join(
+        f"- {row['title']}: {row['snippet']} ({row['url']})" for row in knowledge_rows)
+    prior = "\\n".join(f"- {row['content']}" for row in memory_rows)
+    answer = await model([
+        {"role":"system","content":SYSTEM+"\\nYou are the OMNIA specialist "+profile["name"]+
+         ". Domain: "+profile["domain"]+". Role: "+profile["role"]+
+         ". Complete the requested work directly. State assumptions, limits and risks. "
+         "Do not claim external actions or arbitrary code execution.\\nAttributed knowledge:\\n"+context+
+         "\\nPrior agent memory:\\n"+prior},
+        {"role":"user","content":task}
+    ])
+    if request.remember:
+        c = db()
+        try:
+            c.execute("INSERT INTO agent_memory(agent_id,created,content) VALUES(?,?,?)",
+                (agent_id,time.time(),("Task: "+task+"\\nResult: "+answer)[:12000]))
+            c.commit()
+        finally:
+            c.close()
+    return {"agent_id":agent_id,"specialist":profile["name"],"domain":profile["domain"],
+        "result":answer,"memory_saved":request.remember,
+        "safety_decision":safety["decision"],"execution":"single_specialist_ai_work"}
+
