@@ -657,21 +657,44 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         status.text = "OMNIA IS THINKING…"
+        val agentForRequest = selectedAgent
         runIo {
             try {
-                val conn = (URL("$apiBase/chat").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"; connectTimeout = 10000; readTimeout = 45000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json")
-                }
                 val body = JSONObject().put("message", prompt)
-                    .put("user_id", "android-owner").put("remember", true).put("agent", selectedAgent).toString()
-                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                val code = conn.responseCode
-                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                val response = stream.bufferedReader().use { it.readText() }
-                conn.disconnect()
-                if (code !in 200..299) throw Exception("HTTP $code: " + response.take(240))
+                    .put("user_id", "android-owner").put("remember", true).put("agent", agentForRequest).toString()
+                var response = ""
+                var lastError: Exception? = null
+                var completed = false
+                for (attempt in 0..2) {
+                    var conn: HttpURLConnection? = null
+                    try {
+                        conn = (URL("$apiBase/chat").openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            connectTimeout = 10000
+                            readTimeout = 45000
+                            doOutput = true
+                            setRequestProperty("Content-Type", "application/json")
+                            setRequestProperty("Connection", "close")
+                        }
+                        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                        val code = conn.responseCode
+                        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                        response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                        if (code in 200..299) { completed = true; break }
+                        if (code !in listOf(429, 502, 503, 504)) {
+                            throw Exception("HTTP $code: " + response.take(240))
+                        }
+                        lastError = Exception("HTTP $code: " + response.take(180))
+                    } catch (e: Exception) {
+                        lastError = e
+                        if (e.message?.startsWith("HTTP ") == true &&
+                            !listOf("HTTP 429", "HTTP 502", "HTTP 503", "HTTP 504").any { e.message!!.startsWith(it) }) throw e
+                    } finally {
+                        conn?.disconnect()
+                    }
+                    if (attempt < 2) Thread.sleep(700L * (attempt + 1))
+                }
+                if (!completed) throw lastError ?: Exception("Server javob bermadi")
                 val json = JSONObject(response)
                 val answer = json.optString("answer", json.optString("response", json.optString("reply", response)))
                 if (answer.isBlank()) throw Exception("Server bo‘sh javob qaytardi")
@@ -683,8 +706,8 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                 }
             } catch (e: Exception) {
-                addMessage("OMNIA", "Server bilan bog‘lanishda xatolik: ${e.message}. Server manzili va internetni tekshiring.", false)
-                runOnUiThread { status.text = "SERVER CONNECTION NEEDED" }
+                addMessage("OMNIA", "Server bilan bog‘lanishda xatolik: ${e.message}. Internet qaytsa qayta urinib ko‘ring.", false)
+                runOnUiThread { if (!activityDestroyed) status.text = "SERVER CONNECTION NEEDED" }
             }
         }
     }
