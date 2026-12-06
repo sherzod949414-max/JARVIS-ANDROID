@@ -27,6 +27,12 @@ class AndroidIntegrationContractTests(unittest.TestCase):
         self.assertIn("listOf(429, 502, 503, 504)", activity)
         self.assertIn('setRequestProperty("Connection", "close")', activity)
 
+    def test_native_calendar_and_share_integrations_are_confirmation_gated(self):
+        activity = (ROOT / "app/src/main/java/com/jarvis/assistant/OmniaActivity.kt").read_text(encoding="utf-8")
+        self.assertIn("CalendarContract.Events.CONTENT_URI", activity)
+        self.assertIn("Intent.createChooser(share", activity)
+        self.assertIn("Intent.ACTION_SENDTO", activity)
+
 
 if __name__ == "__main__":
     unittest.main()
