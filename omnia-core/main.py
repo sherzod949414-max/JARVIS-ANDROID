@@ -603,6 +603,36 @@ async def chat(x:Chat):
           (time.time(),"conversation",f"User: {x.message}\nOMNIA: {answer}")); c.commit()
     return {"answer":answer,"model":AI_MODEL,"agent":agent,"modules_used":selected}
 
+@app.get("/agent-memory/{agent_id}")
+def get_agent_memory(agent_id: str, limit: int = 30):
+    known = agent_id in AGENTS or any(item["id"] == agent_id for item in SPECIALISTS)
+    if not known:
+        raise HTTPException(404, "Unknown agent")
+    limit = max(1, min(limit, 100))
+    c = db()
+    try:
+        rows = c.execute("SELECT id,created,content FROM agent_memory WHERE agent_id=? ORDER BY id DESC LIMIT ?", (agent_id,limit)).fetchall()
+        total = c.execute("SELECT COUNT(*) n FROM agent_memory WHERE agent_id=?", (agent_id,)).fetchone()["n"]
+        return {"agent_id":agent_id,"total":total,"items":[dict(row) for row in rows]}
+    finally:
+        c.close()
+
+
+@app.post("/agent-memory/{agent_id}")
+def save_agent_memory(agent_id: str, x: Note):
+    known = agent_id in AGENTS or any(item["id"] == agent_id for item in SPECIALISTS)
+    if not known:
+        raise HTTPException(404, "Unknown agent")
+    c = db()
+    try:
+        cur = c.execute("INSERT INTO agent_memory(agent_id,created,content) VALUES(?,?,?)",
+            (agent_id,time.time(),x.content))
+        c.commit()
+        return {"agent_id":agent_id,"id":cur.lastrowid,"saved":True,"persistent":True}
+    finally:
+        c.close()
+
+
 @app.post("/memory")
 def add_memory(x:Note):
     c=db(); cur=c.execute("INSERT INTO memory(created,kind,content) VALUES(?,?,?)",
