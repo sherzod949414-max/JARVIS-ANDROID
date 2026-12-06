@@ -801,6 +801,12 @@ async def execute_task(x: ExecuteRequest):
                     f"- {row['title']}: {row['snippet']} ({row['url']})" for row in rows)
             finally:
                 c.close()
+            notes_db = db()
+            try:
+                notes = notes_db.execute("SELECT content FROM agent_memory WHERE agent_id=? ORDER BY id DESC LIMIT 8", (sid,)).fetchall()
+                saved_context += "\\nPrior agent experience:\\n" + "\\n".join("- " + row["content"] for row in notes)
+            finally:
+                notes_db.close()
             answer = await model([
                 {"role":"system","content":SYSTEM+"\nYou are the assigned OMNIA specialist: "+profile["name"]+
                  ". Domain: "+profile["domain"]+". Role: "+profile["role"]+
