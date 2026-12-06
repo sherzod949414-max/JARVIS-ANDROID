@@ -72,6 +72,10 @@ class Chat(BaseModel):
     agent: str = "general"
     module_ids: list[str] = Field(default_factory=list, max_length=12)
 
+class ExecuteRequest(BaseModel):
+    task: str = Field(min_length=5, max_length=12000)
+    max_specialists: int = Field(default=3, ge=2, le=4)
+
 class OrchestrateRequest(BaseModel):
     task: str = Field(min_length=5, max_length=12000)
     specialist_ids: list[str] = Field(min_length=2, max_length=4)
@@ -684,3 +688,98 @@ async def web_search(q:str,limit:int=6):
         return {"query":q,"results":results,"source":"DuckDuckGo"}
     except Exception as exc:
         raise HTTPException(502,"Web search failed: "+str(exc)[:180])
+
+
+@app.post("/execute")
+async def execute_task(x: ExecuteRequest):
+    """Route a task to relevant specialist profiles, run their work, and synthesize a deliverable.
+
+    This performs AI-assisted analysis and content generation only. It does not execute
+    external actions, run arbitrary code, send messages, trade, or control devices.
+    """
+    task = x.task.strip()
+    words = set(re.findall(r"[a-z0-9']{3,}", task.casefold()))
+    stop = {"the","and","for","with","this","that","from","have","will","need","make","create",
+            "please","what","how","you","men","uchun","bilan","qilib","kerak","menga","qanday",
+            "yoki","hamda","mana","buni","shuni","menga","ber","qil"}
+    words -= stop
+    ranked = []
+    for profile in SPECIALISTS:
+        fields = " ".join(str(profile.get(k,"")) for k in ("name","domain","category","role","description")).casefold()
+        profile_words = set(re.findall(r"[a-z0-9']{3,}", fields))
+        overlap = words & profile_words
+        score = len(overlap)
+        if score:
+            ranked.append((score, profile))
+    ranked.sort(key=lambda item: (-item[0], item[1]["id"]))
+    candidates = [p for _, p in ranked[:36]]
+    if not candidates:
+        candidates = SPECIALISTS[:24]
+    candidate_view = [{"id":p["id"],"name":p["name"],"domain":p["domain"],
+                       "role":p["role"],"description":p["description"][:240]} for p in candidates]
+    route_raw = await model([
+        {"role":"system","content":SYSTEM+"\nYou are OMNIA's specialist dispatcher. Choose the smallest useful team for the task from the supplied candidate profiles. Return ONLY valid JSON: {\"specialist_ids\":[...],\"reason\":\"...\"}. Choose 2 to "+str(x.max_specialists)+" IDs, only from the supplied list. Prefer complementary expertise; do not invent IDs."},
+        {"role":"user","content":"TASK:\n"+task+"\n\nCANDIDATES:\n"+json.dumps(candidate_view,ensure_ascii=False)}
+    ])
+    try:
+        match = re.search(r"\{.*\}", route_raw, re.S)
+        route_data = json.loads(match.group(0)) if match else {}
+        selected_ids = list(dict.fromkeys(str(v) for v in route_data.get("specialist_ids",[])))
+    except (ValueError, TypeError, json.JSONDecodeError):
+        selected_ids = []
+    candidate_ids = {p["id"] for p in candidates}
+    selected_ids = [sid for sid in selected_ids if sid in candidate_ids][:x.max_specialists]
+    if len(selected_ids) < 2:
+        selected_ids = [p["id"] for p in candidates[:x.max_specialists]]
+    profiles = {p["id"]:p for p in SPECIALISTS}
+    semaphore = asyncio.Semaphore(4)
+
+    async def run_specialist(sid):
+        profile = profiles[sid]
+        async with semaphore:
+            c = db()
+            try:
+                rows = c.execute(
+                    "SELECT title,url,snippet FROM specialist_knowledge WHERE agent_id=? ORDER BY created DESC LIMIT 5",
+                    (sid,)).fetchall()
+                saved_context = "\\n".join(
+                    f"- {row['title']}: {row['snippet']} ({row['url']})" for row in rows)
+            finally:
+                c.close()
+            answer = await model([
+                {"role":"system","content":SYSTEM+"\nYou are the assigned OMNIA specialist: "+profile["name"]+
+                 ". Domain: "+profile["domain"]+". Role: "+profile["role"]+
+                 ". Produce useful task work, not merely advice about how an agent might work. "
+                 "Follow the user's requested format. State assumptions, limits and risks. "
+                 "Never claim external actions or code execution.\nRelevant saved knowledge:\n"+saved_context},
+                {"role":"user","content":task}
+            ])
+            return {"specialist_id":sid,"specialist":profile["name"],"domain":profile["domain"],"work":answer}
+
+    outcomes = await asyncio.gather(*(run_specialist(sid) for sid in selected_ids), return_exceptions=True)
+    reports, failures = [], []
+    for sid, outcome in zip(selected_ids, outcomes):
+        if isinstance(outcome, Exception):
+            failures.append({"specialist_id":sid,"error":str(outcome)[:180]})
+        else:
+            reports.append(outcome)
+    if len(reports) < 2:
+        raise HTTPException(502, "At least two specialists must complete successfully; failures: "+json.dumps(failures))
+    synthesis = await model([
+        {"role":"system","content":SYSTEM+"\nYou are OMNIA's chief orchestrator. Combine the specialist work into one complete, coherent deliverable that directly addresses the task. Resolve contradictions, identify consensus and disagreements, include concrete next steps and risks, and distinguish facts from assumptions. Do not invent research citations or claim external actions. Mention failed specialists if any."},
+        {"role":"user","content":"USER TASK:\n"+task+"\n\nSPECIALIST WORK:\n"+json.dumps(reports,ensure_ascii=False)+"\n\nFAILURES:\n"+json.dumps(failures,ensure_ascii=False)}
+    ])
+    c = db()
+    try:
+        now = time.time()
+        cur = c.execute("INSERT INTO ecosystem_runs(created,task,specialists,result) VALUES(?,?,?,?)",
+            (now,task,json.dumps(selected_ids),synthesis))
+        c.commit()
+        run_id = cur.lastrowid
+    finally:
+        c.close()
+    return {"run_id":run_id,"task":task,"selected_specialists":reports,
+            "specialists_failed":failures,"final_result":synthesis,
+            "routing":"AI-selected from the 3,180 specialist directory",
+            "execution":"completed_ai_workflow",
+            "execution_boundary":"AI analysis and content generation completed; no external side effects or arbitrary code execution were performed."}
