@@ -76,11 +76,11 @@ class Chat(BaseModel):
 
 class ExecuteRequest(BaseModel):
     task: str = Field(min_length=5, max_length=12000)
-    max_specialists: int = Field(default=3, ge=2, le=4)
+    max_specialists: int = Field(default=6, ge=2, le=12)
 
 class OrchestrateRequest(BaseModel):
     task: str = Field(min_length=5, max_length=12000)
-    specialist_ids: list[str] = Field(min_length=2, max_length=4)
+    specialist_ids: list[str] = Field(min_length=2, max_length=12)
 
 class MultiModelRequest(BaseModel):
     prompt: str = Field(min_length=3, max_length=12000)
@@ -245,7 +245,7 @@ def core_monitor():
         "ai_provider_configured":bool(providers),"provider_count":len(providers),
         "specialist_profiles":len(SPECIALISTS),"core_system_agents":len(CORE_SYSTEM_AGENTS),
         "modules_available":len(MODULES),"modules_enabled":enabled,
-        "memory_records":memory_count,"jobs_recorded":jobs_count,"max_parallel_specialist_calls":4,
+        "memory_records":memory_count,"jobs_recorded":jobs_count,"max_parallel_specialist_calls":4,"max_selectable_specialists":12,
         "limitations":["No live external-device control unless a connector is configured",
                        "No autonomous arbitrary code execution","SQLite durability depends on hosting storage"]}
 
@@ -402,7 +402,7 @@ def capabilities():
 
 @app.get("/agents")
 def agents(q: Optional[str]=None, category: Optional[str]=None, offset: int=0, limit: int=100):
-    """Paginated directory of 2,140 specialist profiles plus core agents."""
+    """Paginated directory of 3,180 specialist profiles plus core agents."""
     limit=max(1,min(limit,1000)); offset=max(0,offset)
     rows=[{**item,"type":"specialist"} for item in SPECIALISTS]
     rows += [{"id":k,"name":k.replace("_"," ").title(),"category":"Core","description":v,"type":"core"} for k,v in AGENTS.items()]
@@ -417,7 +417,7 @@ def agents(q: Optional[str]=None, category: Optional[str]=None, offset: int=0, l
 @app.get("/agent-registry")
 def agent_registry(q: Optional[str]=None, category: Optional[str]=None,
                    offset: int=0, limit: int=100):
-    """Paginated virtual registry of 214,000 specialist-capability profiles."""
+    """Paginated virtual registry of 318,000 specialist-capability profiles."""
     result = list_100k_profiles(offset=offset, limit=limit, q=q, category=category)
     result["registry"] = "OMNIA-100K"
     result["generated_profile_count"] = count_100k_profiles()
@@ -767,9 +767,9 @@ async def execute_task(x: ExecuteRequest):
         if score:
             ranked.append((score, profile))
     ranked.sort(key=lambda item: (-item[0], item[1]["id"]))
-    candidates = [p for _, p in ranked[:36]]
+    candidates = [p for _, p in ranked[:60]]
     if not candidates:
-        candidates = SPECIALISTS[:24]
+        candidates = SPECIALISTS[:36]
     candidate_view = [{"id":p["id"],"name":p["name"],"domain":p["domain"],
                        "role":p["role"],"description":p["description"][:240]} for p in candidates]
     route_raw = await model([
@@ -848,5 +848,6 @@ async def execute_task(x: ExecuteRequest):
     return {"run_id":run_id,"task":task,"selected_specialists":reports,
             "specialists_failed":failures,"final_result":synthesis,
             "routing":"AI-selected from the 3,180 specialist directory",
+            "requested_team_size":x.max_specialists,"max_parallel_calls":4,
             "execution":"completed_ai_workflow",
             "execution_boundary":"AI analysis and content generation completed; no external side effects or arbitrary code execution were performed."}
