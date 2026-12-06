@@ -151,7 +151,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         actionButton(actions2, "SOZLAMA", ::configureApi)
         root.addView(actions2)
         val agentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actionButton(agentRow, "1 000 MUTAXASSIS", ::openSpecialists)
+        actionButton(agentRow, "3 180 MUTAXASSIS", ::openSpecialists)
         actionButton(agentRow, "EKO TIZIM", ::openEcosystem)
         actionButton(agentRow, "OCHIQ BILIM", ::importOpenKnowledge)
         root.addView(agentRow)
@@ -333,7 +333,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private fun importOpenKnowledge() {
         val coreIds = setOf("general","voice","memory","research","phone","planner","coding","business","finance","documents","calendar","translator","creative","communications","smarthome","orchestrator","cyber","data","science","education","health","legal","travel","devices","engineering","strategist")
         if (selectedAgent in coreIds) {
-            addMessage("OMNIA • OCHIQ BILIM", "Avval 1 000 MUTAXASSIS katalogidan mutaxassis tanlang. Ochiq ilmiy bilim aynan uning bazasiga saqlanadi.", false)
+            addMessage("OMNIA • OCHIQ BILIM", "Avval 3 180 MUTAXASSIS katalogidan mutaxassis tanlang. Ochiq ilmiy bilim aynan uning bazasiga saqlanadi.", false)
             return
         }
         if (apiBase.isBlank()) {
