@@ -1,7 +1,9 @@
 name: Build OMNIA APK
 
-# APK packaging is intentionally manual-only until explicitly requested.
+# Build the installable APK after Android source changes on main; manual runs remain available.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
