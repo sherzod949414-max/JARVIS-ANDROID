@@ -703,6 +703,27 @@ async def execute_task(x: ExecuteRequest):
             "please","what","how","you","men","uchun","bilan","qilib","kerak","menga","qanday",
             "yoki","hamda","mana","buni","shuni","menga","ber","qil"}
     words -= stop
+    # Expand common Uzbek task vocabulary into the English catalog vocabulary.
+    aliases = {
+        "telefon":["android","phone","mobile"],"ilova":["android","mobile","app","software"],
+        "dastur":["software","programming","coding","app"],"kod":["code","software","programming"],
+        "biznes":["business","marketing","sales"],"moliya":["finance","budget","accounting"],
+        "pul":["finance","money","budget"],"tarjima":["translation","language","translator"],
+        "til":["language","translation"],"ta'lim":["education","teaching","learning"],
+        "o'qish":["education","learning","study"],"sog'liq":["health","medical"],
+        "tibbiyot":["medical","health","medicine"],"sayohat":["travel","tourism"],
+        "xavfsizlik":["security","cybersecurity","privacy"],"kiber":["cybersecurity","security"],
+        "ma'lumot":["data","analytics","database"],"statistika":["statistics","data","analytics"],
+        "tadqiqot":["research","science"],"ilmiy":["research","science"],
+        "dizayn":["design","creative"],"rasm":["image","design","creative"],
+        "video":["video","media"],"ovoz":["audio","voice","speech"],
+        "server":["server","devops","cloud"],"marketing":["marketing","business"],
+        "savdo":["sales","business","commerce"],"huquq":["legal","law"],
+        "qonun":["legal","law"],"muhandislik":["engineering"],"qurilish":["engineering","construction"],
+        "matematika":["math","science"],"fizika":["physics","science"]
+    }
+    for word in list(words):
+        words.update(aliases.get(word, []))
     ranked = []
     for profile in SPECIALISTS:
         fields = " ".join(str(profile.get(k,"")) for k in ("name","domain","category","role","description")).casefold()
