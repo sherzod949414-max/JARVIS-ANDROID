@@ -900,3 +900,53 @@ async def run_one_specialist(agent_id: str, request: AgentRunRequest):
         "result":answer,"memory_saved":request.remember,
         "safety_decision":safety["decision"],"execution":"single_specialist_ai_work"}
 
+# --- Specialist batch queue (prepares work safely; does not spend model quota until started) ---
+class SpecialistBatchPrepare(BaseModel):
+    task: str = Field(min_length=5, max_length=12000)
+
+@app.post("/specialists/batch/prepare")
+def prepare_specialist_batch(request: SpecialistBatchPrepare):
+    """Create one queued job per catalog specialist. No AI calls are made by this endpoint."""
+    task = request.task.strip()
+    safety = core_security_check(task)
+    if safety["decision"] == "blocked":
+        raise HTTPException(403, "Task blocked by OMNIA Security Guardian")
+    now = time.time()
+    c = db()
+    try:
+        existing = c.execute(
+            "SELECT id FROM jobs WHERE status='queued' AND title LIKE 'specialist-batch:%' LIMIT 1"
+        ).fetchone()
+        if existing:
+            raise HTTPException(409, "A specialist batch is already queued")
+        batch_id = str(int(now * 1000))
+        rows = [(now, now, "specialist-batch:" + batch_id + ":" + p["id"],
+                 "queued", json.dumps({"batch_id":batch_id,"specialist_id":p["id"],
+                 "task":task}, ensure_ascii=False), "") for p in SPECIALISTS]
+        c.executemany(
+            "INSERT INTO jobs(created,updated,title,status,plan,result) VALUES(?,?,?,?,?,?)", rows
+        )
+        c.commit()
+        return {"batch_id":batch_id,"queued":len(rows),"status":"queued",
+                "ai_calls_made":0,"note":"Jobs are queued only. Start execution separately; concurrency and provider quota must be controlled."}
+    finally:
+        c.close()
+
+@app.get("/specialists/batch/{batch_id}")
+def specialist_batch_status(batch_id: str):
+    c = db()
+    try:
+        rows = c.execute(
+            "SELECT status, COUNT(*) AS count FROM jobs WHERE title LIKE ? GROUP BY status",
+            ("specialist-batch:" + batch_id + ":%",)
+        ).fetchall()
+        counts = {row["status"]:row["count"] for row in rows}
+        total = sum(counts.values())
+        if not total:
+            raise HTTPException(404, "Batch not found")
+        return {"batch_id":batch_id,"total":total,"by_status":counts,
+                "completed":counts.get("completed",0),"failed":counts.get("failed",0),
+                "queued":counts.get("queued",0)}
+    finally:
+        c.close()
+
