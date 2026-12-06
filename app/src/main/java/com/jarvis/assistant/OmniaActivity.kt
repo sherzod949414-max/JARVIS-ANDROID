@@ -101,6 +101,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         buildUi()
         checkServerStatus()
         addMessage("OMNIA", "Salom. Men OMNIA — shaxsiy AI yordamchingizman. Savol bering yoki vazifa bering. Ovoz, xotira, reja va internet qidiruvi bo‘limlari tayyor.", false)
+        handleWakeCommand(intent)
     }
 
     private fun buildUi() {
@@ -796,11 +797,17 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
-        intent?.getStringExtra(OmniaWakeService.EXTRA_COMMAND)?.let { command ->
-            if (command.isNotBlank()) {
-                input.setText(command)
-                sendMessage()
-            }
+        setIntent(intent)
+        handleWakeCommand(intent)
+    }
+
+    private fun handleWakeCommand(intent: Intent?) {
+        val command = intent?.getStringExtra(OmniaWakeService.EXTRA_COMMAND)?.trim().orEmpty()
+        if (command.isNotBlank()) {
+            input.setText(command)
+            addMessage("OMNIA • FON OVOZI", "Uyg‘otish so‘zidan keyingi buyruq aniqlandi. Yuborish uchun tekshiring.", false)
+            sendMessage()
+            intent?.removeExtra(OmniaWakeService.EXTRA_COMMAND)
         }
     }
 
