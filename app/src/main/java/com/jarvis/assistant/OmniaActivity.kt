@@ -230,33 +230,42 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun openSpecialists() {
         if (apiBase.isBlank()) {
-            addMessage("OMNIA", "1 000 mutaxassis katalogini ko‘rish uchun Sozlama orqali OMNIA API serverini ulang.", false)
+            addMessage("OMNIA", "Mutaxassislar katalogi uchun Sozlama orqali OMNIA API serverini ulang.", false)
             return
         }
-        runOnUiThread { if (!activityDestroyed) status.text = "MUTAXASSISLAR YUKLANMOQDA…" }
+        runOnUiThread { if (!activityDestroyed) status.text = "BARCHA MUTAXASSISLAR YUKLANMOQDA…" }
         runIo {
             try {
-                val conn = (URL("$apiBase/agents?offset=0&limit=1000").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"; connectTimeout = 10000; readTimeout = 30000
-                }
-                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-                val raw = stream.bufferedReader().use { it.readText() }
-                if (conn.responseCode !in 200..299) throw Exception(raw.take(300))
-                val payload = JSONObject(raw)
-                val rows = payload.optJSONArray("agents") ?: throw Exception("Agentlar ro‘yxati topilmadi")
+                // Load every real specialist profile in bounded API pages; do not silently stop at 1,000.
                 val items = ArrayList<JSONObject>()
-                val labels = ArrayList<String>()
-                for (i in 0 until rows.length()) {
-                    val item = rows.optJSONObject(i) ?: continue
-                    items.add(item)
-                    labels.add(item.optString("name", item.optString("id")) +
-                        "  •  " + item.optString("category"))
+                var offset = 0
+                var total = Int.MAX_VALUE
+                while (offset < total) {
+                    val conn = (URL("$apiBase/agents?offset=$offset&limit=1000").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"; connectTimeout = 10000; readTimeout = 30000
+                    }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val raw = stream.bufferedReader().use { it.readText() }
+                    conn.disconnect()
+                    if (code !in 200..299) throw Exception("HTTP $code: " + raw.take(240))
+                    val payload = JSONObject(raw)
+                    val rows = payload.optJSONArray("agents") ?: throw Exception("Agentlar ro‘yxati topilmadi")
+                    total = payload.optInt("total", offset + rows.length())
+                    if (rows.length() == 0) break
+                    for (i in 0 until rows.length()) {
+                        rows.optJSONObject(i)?.let { items.add(it) }
+                    }
+                    offset += rows.length()
                 }
                 runOnUiThread {
                     if (activityDestroyed) return@runOnUiThread
-                    status.text = "1 000 MUTAXASSIS • READY"
+                    val labels = items.map { item ->
+                        item.optString("name", item.optString("id")) + "  •  " + item.optString("category")
+                    }
+                    status.text = "${items.size} MUTAXASSIS • READY"
                     val search = EditText(this).apply {
-                        hint = "Mutaxassis yoki soha bo‘yicha qidirish…"
+                        hint = "Mutaxassis, kasb yoki soha bo‘yicha qidirish…"
                         setSingleLine(true); setTextColor(white); setHintTextColor(Color.GRAY)
                         setPadding(18, 14, 18, 14); setBackgroundColor(panel)
                     }
@@ -274,19 +283,19 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                         addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
                     }
                     val dialog = android.app.AlertDialog.Builder(this)
-                        .setTitle("OMNIA • 1 000 MUTAXASSIS")
+                        .setTitle("OMNIA • BARCHA MUTAXASSISLAR (${items.size})")
                         .setView(dialogContent)
                         .setNegativeButton("Yopish", null)
                         .create()
                     list.setOnItemClickListener { _, _, position, _ ->
                         val selected = adapter.getItem(position) ?: return@setOnItemClickListener
-                        val found = items.firstOrNull {
-                            (it.optString("name", it.optString("id")) + "  •  " + it.optString("category")) == selected
+                        val found = items.firstOrNull { item ->
+                            item.optString("name", item.optString("id")) + "  •  " + item.optString("category") == selected
                         } ?: return@setOnItemClickListener
                         selectedAgent = found.optString("id", "general")
                         val name = found.optString("name", selectedAgent)
                         status.text = "AGENT: " + name.uppercase(Locale.getDefault())
-                        addMessage("OMNIA • MUTAXASSIS", "$name tanlandi. Uning alohida bilim bazasi uchun internet tadqiqoti boshlanmoqda.", false)
+                        addMessage("OMNIA • MUTAXASSIS", "$name tanlandi. Uning bilim manbalarini yangilashga urinaman.", false)
                         researchSpecialist(selectedAgent, name)
                         dialog.dismiss()
                     }
@@ -307,8 +316,8 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                         }
                         override fun afterTextChanged(s: android.text.Editable?) {}
                     })
-                    dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
                     dialog.show()
+                    dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
                     dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92).toInt(),
                         (resources.displayMetrics.heightPixels * 0.82).toInt())
                 }
@@ -318,7 +327,6 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
     }
-
 
 
     private fun importOpenKnowledge() {
