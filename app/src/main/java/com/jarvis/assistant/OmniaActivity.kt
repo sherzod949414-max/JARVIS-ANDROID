@@ -643,6 +643,30 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                     addMessage("OMNIA • EMAIL", "Email ilovasi ochildi. Xatni tekshirib, o‘zingiz yuboring.", false)
                     return true
                 }
+                lower.startsWith("whatsappga yubor ") || lower.startsWith("ulash ") -> {
+                    val body = text.substringAfter(' ').trim()
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, body)
+                    }
+                    startActivity(Intent.createChooser(share, "OMNIA • Xabarni qaysi ilovada ulashasiz?"))
+                    addMessage("OMNIA • ULASHISH", "Ulashish oynasi ochildi. WhatsApp yoki boshqa ilovani tanlab, yuborishni o‘zingiz tasdiqlang.", false)
+                    return true
+                }
+                lower.startsWith("kalendar reja ") || lower.startsWith("taqvimga qo'sh ") -> {
+                    val title = text.substringAfter(' ').trim()
+                    val begin = System.currentTimeMillis() + 60L * 60L * 1000L
+                    val end = begin + 60L * 60L * 1000L
+                    val event = Intent(Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI).apply {
+                        putExtra(android.provider.CalendarContract.Events.TITLE, title)
+                        putExtra(android.provider.CalendarContract.Events.DESCRIPTION, "OMNIA orqali tayyorlangan. Vaqt va tafsilotlarni tekshiring.")
+                        putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
+                        putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, end)
+                    }
+                    startActivity(event)
+                    addMessage("OMNIA • KALENDAR", "Kalendar hodisasi qoralamasi ochildi (boshlanishi 1 soatdan keyin). Vaqtni tekshirib saqlang.", false)
+                    return true
+                }
             }
         } catch (e: Exception) {
             addMessage("OMNIA • TELEFON", "Telefon ilovasini ochib bo‘lmadi: ${e.message}", false)
