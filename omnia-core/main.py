@@ -105,7 +105,7 @@ class PostgresCursor:
             "INSERT INTO enabled_modules")
         if sql.lstrip().upper().startswith("INSERT INTO ENABLED_MODULES"):
             sql = sql.rstrip().rstrip(";") + " ON CONFLICT(module_id) DO UPDATE SET enabled=EXCLUDED.enabled"
-        match = re.match(r"\\s*INSERT INTO (memory|jobs|agent_memory|ecosystem_runs)\\s*\\(", sql, re.I)
+        match = re.match(r"\s*INSERT INTO (memory|jobs|agent_memory|ecosystem_runs)\s*\(", sql, re.I)
         if match and "RETURNING" not in sql.upper():
             sql = sql.rstrip().rstrip(";") + " RETURNING id"
         sql = sql.replace("?", "%s")
@@ -140,8 +140,8 @@ class PostgresConnection:
         return PostgresCursor(self._connection.cursor()).executemany(sql, rows)
     def executescript(self, script):
         import re
-        script = re.sub(r"INTEGER\\s+PRIMARY\\s+KEY", "BIGSERIAL PRIMARY KEY", script, flags=re.I)
-        script = re.sub(r"\\bREAL\\b", "DOUBLE PRECISION", script, flags=re.I)
+        script = re.sub(r"INTEGER\s+PRIMARY\s+KEY", "BIGSERIAL PRIMARY KEY", script, flags=re.I)
+        script = re.sub(r"\bREAL\b", "DOUBLE PRECISION", script, flags=re.I)
         cursor = self._connection.cursor()
         for statement in script.split(";"):
             if statement.strip():
