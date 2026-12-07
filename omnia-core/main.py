@@ -1,6 +1,6 @@
 import os, json, sqlite3, time, re, asyncio
 from typing import Optional
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, BackgroundTasks
 from pydantic import BaseModel, Field
 import httpx
 from modules import MODULES
@@ -899,4 +899,131 @@ async def run_one_specialist(agent_id: str, request: AgentRunRequest):
     return {"agent_id":agent_id,"specialist":profile["name"],"domain":profile["domain"],
         "result":answer,"memory_saved":request.remember,
         "safety_decision":safety["decision"],"execution":"single_specialist_ai_work"}
+
+# --- Specialist batch queue (prepares work safely; does not spend model quota until started) ---
+class SpecialistBatchPrepare(BaseModel):
+    task: str = Field(min_length=5, max_length=12000)
+
+@app.post("/specialists/batch/prepare")
+def prepare_specialist_batch(request: SpecialistBatchPrepare):
+    """Create one queued job per catalog specialist. No AI calls are made by this endpoint."""
+    task = request.task.strip()
+    safety = core_security_check(task)
+    if safety["decision"] == "blocked":
+        raise HTTPException(403, "Task blocked by OMNIA Security Guardian")
+    now = time.time()
+    c = db()
+    try:
+        existing = c.execute(
+            "SELECT id FROM jobs WHERE status='queued' AND title LIKE 'specialist-batch:%' LIMIT 1"
+        ).fetchone()
+        if existing:
+            raise HTTPException(409, "A specialist batch is already queued")
+        batch_id = str(int(now * 1000))
+        rows = [(now, now, "specialist-batch:" + batch_id + ":" + p["id"],
+                 "queued", json.dumps({"batch_id":batch_id,"specialist_id":p["id"],
+                 "task":task}, ensure_ascii=False), "") for p in SPECIALISTS]
+        c.executemany(
+            "INSERT INTO jobs(created,updated,title,status,plan,result) VALUES(?,?,?,?,?,?)", rows
+        )
+        c.commit()
+        return {"batch_id":batch_id,"queued":len(rows),"status":"queued",
+                "ai_calls_made":0,"note":"Jobs are queued only. Start execution separately; concurrency and provider quota must be controlled."}
+    finally:
+        c.close()
+
+@app.get("/specialists/batch/{batch_id}")
+def specialist_batch_status(batch_id: str):
+    c = db()
+    try:
+        rows = c.execute(
+            "SELECT status, COUNT(*) AS count FROM jobs WHERE title LIKE ? GROUP BY status",
+            ("specialist-batch:" + batch_id + ":%",)
+        ).fetchall()
+        counts = {row["status"]:row["count"] for row in rows}
+        total = sum(counts.values())
+        if not total:
+            raise HTTPException(404, "Batch not found")
+        return {"batch_id":batch_id,"total":total,"by_status":counts,
+                "completed":counts.get("completed",0),"failed":counts.get("failed",0),
+                "queued":counts.get("queued",0)}
+    finally:
+        c.close()
+
+class SpecialistBatchStart(BaseModel):
+    max_jobs: int = Field(default=12, ge=1, le=12)
+
+async def _run_specialist_batch_jobs(batch_id: str, job_rows: list):
+    """Execute a bounded slice of queued specialist jobs; max four provider calls at once."""
+    profiles = {p["id"]:p for p in SPECIALISTS}
+    semaphore = asyncio.Semaphore(4)
+
+    async def run_one(row):
+        job_id = row["id"]
+        try:
+            payload = json.loads(row["plan"])
+            sid = payload["specialist_id"]
+            task = payload["task"]
+            profile = profiles.get(sid)
+            if not profile:
+                raise RuntimeError("Specialist profile no longer exists")
+            async with semaphore:
+                answer = await model([
+                    {"role":"system","content":SYSTEM+"\nYou are OMNIA specialist "+profile["name"]+
+                     ". Domain: "+profile["domain"]+". Role: "+profile["role"]+
+                     ". Complete the assigned task directly. State uncertainty. Do not claim external actions."},
+                    {"role":"user","content":task}
+                ])
+            c = db()
+            try:
+                c.execute("UPDATE jobs SET status='completed', updated=?, result=? WHERE id=? AND status='running'",
+                          (time.time(), answer[:30000], job_id))
+                c.execute("INSERT INTO events(job_id,created,event) VALUES(?,?,?)",
+                          (job_id,time.time(),"specialist batch task completed"))
+                c.commit()
+            finally:
+                c.close()
+        except Exception as exc:
+            c = db()
+            try:
+                c.execute("UPDATE jobs SET status='failed', updated=?, result=? WHERE id=? AND status='running'",
+                          (time.time(), str(exc)[:1000], job_id))
+                c.execute("INSERT INTO events(job_id,created,event) VALUES(?,?,?)",
+                          (job_id,time.time(),"specialist batch task failed"))
+                c.commit()
+            finally:
+                c.close()
+
+    await asyncio.gather(*(run_one(row) for row in job_rows))
+
+@app.post("/specialists/batch/{batch_id}/start")
+def start_specialist_batch(batch_id: str, background_tasks: BackgroundTasks,
+                           request: SpecialistBatchStart = SpecialistBatchStart()):
+    """Start a bounded batch slice. Each request can launch at most 12 calls, concurrency at most 4."""
+    c = db()
+    try:
+        rows = c.execute(
+            "SELECT id,plan FROM jobs WHERE title LIKE ? AND status='queued' ORDER BY id LIMIT ?",
+            ("specialist-batch:" + batch_id + ":%", request.max_jobs)
+        ).fetchall()
+        if not rows:
+            raise HTTPException(409, "No queued jobs remain in this batch")
+        ids = [row["id"] for row in rows]
+        placeholders = ",".join("?" for _ in ids)
+        c.execute("UPDATE jobs SET status='running', updated=? WHERE id IN ("+placeholders+") AND status='queued'",
+                  [time.time(), *ids])
+        c.commit()
+        claimed = c.execute("SELECT id,plan FROM jobs WHERE id IN ("+placeholders+") AND status='running'",
+                            ids).fetchall()
+        if not claimed:
+            raise HTTPException(409, "Batch jobs were claimed by another worker")
+        background_tasks.add_task(_run_specialist_batch_jobs, batch_id, [dict(row) for row in claimed])
+        return {"batch_id":batch_id,"started":len(claimed),"max_parallel_calls":4,
+                "remaining_queued":c.execute(
+                    "SELECT COUNT(*) AS n FROM jobs WHERE title LIKE ? AND status='queued'",
+                    ("specialist-batch:" + batch_id + ":%",)
+                ).fetchone()["n"],
+                "note":"This starts only the requested bounded slice. Repeat start after checking status to continue; provider quotas and costs apply."}
+    finally:
+        c.close()
 
