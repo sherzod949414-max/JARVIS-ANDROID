@@ -56,7 +56,8 @@ async def _specialist_queue_worker():
         c = db()
         try:
             rows = c.execute(
-                "SELECT id,plan FROM jobs WHERE title LIKE 'specialist-batch:%' AND status='queued' ORDER BY id LIMIT 12"
+                "SELECT id,plan FROM jobs WHERE title LIKE 'specialist-batch:%' AND status='queued' AND updated<=? ORDER BY id LIMIT 12"
+                , (time.time() - 15,)
             ).fetchall()
             if rows:
                 ids = [row["id"] for row in rows]
@@ -1052,12 +1053,25 @@ async def _run_specialist_batch_jobs(batch_id: str, job_rows: list):
             finally:
                 c.close()
         except Exception as exc:
+            error_text = str(exc)[:1000]
             c = db()
             try:
-                c.execute("UPDATE jobs SET status='failed', updated=?, result=? WHERE id=? AND status='running'",
-                          (time.time(), str(exc)[:1000], job_id))
+                row = c.execute("SELECT plan FROM jobs WHERE id=?", (job_id,)).fetchone()
+                payload = json.loads(row["plan"]) if row else {}
+                attempts = int(payload.get("attempts", 0))
+                transient = any(token in error_text.lower() for token in
+                                ("429", "502", "503", "504", "rate limit", "timeout", "temporarily"))
+                if transient and attempts < 3:
+                    payload["attempts"] = attempts + 1
+                    c.execute("UPDATE jobs SET status='queued', updated=?, plan=?, result=? WHERE id=? AND status='running'",
+                              (time.time(), json.dumps(payload, ensure_ascii=False), error_text, job_id))
+                    event = "specialist batch task retry scheduled"
+                else:
+                    c.execute("UPDATE jobs SET status='failed', updated=?, result=? WHERE id=? AND status='running'",
+                              (time.time(), error_text, job_id))
+                    event = "specialist batch task failed"
                 c.execute("INSERT INTO events(job_id,created,event) VALUES(?,?,?)",
-                          (job_id,time.time(),"specialist batch task failed"))
+                          (job_id,time.time(),event))
                 c.commit()
             finally:
                 c.close()
