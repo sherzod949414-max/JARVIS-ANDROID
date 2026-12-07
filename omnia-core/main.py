@@ -91,9 +91,73 @@ def specialist_catalog_health():
             "execution_model":"shared configured provider adapter; specialist profiles are not separate model processes"}
 
 
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+DB_BACKEND = "postgresql" if DATABASE_URL.startswith(("postgres://", "postgresql://")) else "sqlite"
+
+class PostgresCursor:
+    def __init__(self, cursor):
+        self._cursor = cursor
+        self.lastrowid = None
+
+    def execute(self, sql, params=None):
+        import re
+        sql = sql.replace("INSERT OR REPLACE INTO enabled_modules",
+            "INSERT INTO enabled_modules")
+        if sql.lstrip().upper().startswith("INSERT INTO ENABLED_MODULES"):
+            sql = sql.rstrip().rstrip(";") + " ON CONFLICT(module_id) DO UPDATE SET enabled=EXCLUDED.enabled"
+        match = re.match(r"\\s*INSERT INTO (memory|jobs|agent_memory|ecosystem_runs)\\s*\\(", sql, re.I)
+        if match and "RETURNING" not in sql.upper():
+            sql = sql.rstrip().rstrip(";") + " RETURNING id"
+        sql = sql.replace("?", "%s")
+        self._cursor.execute(sql, params or ())
+        if match and "RETURNING" in sql.upper():
+            row = self._cursor.fetchone()
+            self.lastrowid = row["id"] if row else None
+        return self
+
+    def executemany(self, sql, rows):
+        self._cursor.executemany(sql.replace("?", "%s"), rows)
+        return self
+
+    def fetchone(self):
+        return self._cursor.fetchone()
+
+    def fetchall(self):
+        return self._cursor.fetchall()
+
+    @property
+    def rowcount(self):
+        return self._cursor.rowcount
+
+class PostgresConnection:
+    def __init__(self, url):
+        import psycopg2
+        from psycopg2.extras import RealDictCursor
+        self._connection = psycopg2.connect(url, cursor_factory=RealDictCursor)
+    def execute(self, sql, params=None):
+        return PostgresCursor(self._connection.cursor()).execute(sql, params)
+    def executemany(self, sql, rows):
+        return PostgresCursor(self._connection.cursor()).executemany(sql, rows)
+    def executescript(self, script):
+        import re
+        script = re.sub(r"INTEGER\\s+PRIMARY\\s+KEY", "BIGSERIAL PRIMARY KEY", script, flags=re.I)
+        script = re.sub(r"\\bREAL\\b", "DOUBLE PRECISION", script, flags=re.I)
+        cursor = self._connection.cursor()
+        for statement in script.split(";"):
+            if statement.strip():
+                cursor.execute(statement)
+        cursor.close()
+    def commit(self):
+        self._connection.commit()
+    def close(self):
+        self._connection.close()
+
 def db():
-    c = sqlite3.connect(DB)
-    c.row_factory = sqlite3.Row
+    if DB_BACKEND == "postgresql":
+        c = PostgresConnection(DATABASE_URL)
+    else:
+        c = sqlite3.connect(DB)
+        c.row_factory = sqlite3.Row
     c.executescript("""
     CREATE TABLE IF NOT EXISTS memory(id INTEGER PRIMARY KEY, created REAL, kind TEXT, content TEXT);
     CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY, created REAL, updated REAL,
@@ -321,14 +385,14 @@ def core_monitor():
         "modules_available":len(MODULES),"modules_enabled":enabled,
         "memory_records":memory_count,"jobs_recorded":jobs_count,"max_parallel_specialist_calls":4,"max_selectable_specialists":12,
         "limitations":["No live external-device control unless a connector is configured",
-                       "No autonomous arbitrary code execution","SQLite durability depends on hosting storage"]}
+                       "No autonomous arbitrary code execution","Database backend: "+DB_BACKEND]}
 
 @app.get("/core/memory/status")
 def core_memory_status():
     c=db()
     try:
         row=c.execute("SELECT COUNT(*) n, MAX(created) last_created FROM memory").fetchone()
-        return {"agent":"memory_manager","backend":"sqlite","records":row["n"],
+        return {"agent":"memory_manager","backend":DB_BACKEND,"records":row["n"],
                 "last_saved_at":row["last_created"],"actions":["search","save","delete"],
                 "privacy":"Use the existing /memory endpoints; saving is explicit."}
     finally:
@@ -460,7 +524,7 @@ def diagnostics():
     c=db()
     return {"status":"ready" if provider_configs() else "needs_configuration",
       "api_key_configured":bool(provider_configs()),"provider_base_url":AI_BASE_URL,
-      "model":AI_MODEL,"database":"sqlite","database_readable":True,
+      "model":AI_MODEL,"database":DB_BACKEND,"database_readable":True,
       "agents":len(AGENTS),"specialists":len(SPECIALISTS),"available_modules":len(MODULES),
       "enabled_modules":c.execute("SELECT COUNT(*) n FROM enabled_modules").fetchone()["n"],
       "limitations":["No autonomous arbitrary code execution","External integrations require setup and user approval",
