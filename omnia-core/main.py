@@ -22,6 +22,74 @@ APP_VERSION = "0.9.0"
 
 app = FastAPI(title="OMNIA Unlimited Agent Core", version=APP_VERSION)
 
+# One bounded in-process queue consumer. On restart, interrupted jobs are returned
+# to the queue; SQLite persistence still depends on the host's storage lifecycle.
+_worker_task = None
+
+@app.on_event("startup")
+async def start_specialist_queue_worker():
+    global _worker_task
+    c = db()
+    try:
+        c.execute("UPDATE jobs SET status='queued', updated=? WHERE status='running' AND title LIKE 'specialist-batch:%'",
+                  (time.time(),))
+        c.commit()
+    finally:
+        c.close()
+    _worker_task = asyncio.create_task(_specialist_queue_worker())
+
+@app.on_event("shutdown")
+async def stop_specialist_queue_worker():
+    global _worker_task
+    if _worker_task:
+        _worker_task.cancel()
+        try:
+            await _worker_task
+        except asyncio.CancelledError:
+            pass
+        _worker_task = None
+
+async def _specialist_queue_worker():
+    """Continuously drain queued specialist jobs with at most four model calls at once."""
+    while True:
+        claimed = []
+        c = db()
+        try:
+            rows = c.execute(
+                "SELECT id,plan FROM jobs WHERE title LIKE 'specialist-batch:%' AND status='queued' ORDER BY id LIMIT 12"
+            ).fetchall()
+            if rows:
+                ids = [row["id"] for row in rows]
+                placeholders = ",".join("?" for _ in ids)
+                c.execute("UPDATE jobs SET status='running', updated=? WHERE id IN ("+placeholders+") AND status='queued'",
+                          [time.time(), *ids])
+                c.commit()
+                claimed = c.execute(
+                    "SELECT id,plan FROM jobs WHERE id IN ("+placeholders+") AND status='running'",
+                    ids
+                ).fetchall()
+        finally:
+            c.close()
+        if claimed:
+            await _run_specialist_batch_jobs("auto", [dict(row) for row in claimed])
+        else:
+            await asyncio.sleep(3)
+
+@app.get("/health")
+def health():
+    return {"status":"ok","service":"omnia-core","version":APP_VERSION}
+
+@app.get("/specialists/catalog/health")
+def specialist_catalog_health():
+    ids = [str(p.get("id","")) for p in SPECIALISTS]
+    duplicates = sorted({sid for sid in ids if ids.count(sid) > 1})
+    missing = sum(1 for sid in ids if not sid)
+    return {"status":"ok" if len(ids) == 3180 and not duplicates and not missing else "check_required",
+            "specialist_profiles":len(ids),"unique_ids":len(set(ids)),
+            "duplicate_ids":duplicates[:30],"missing_ids":missing,
+            "execution_model":"shared configured provider adapter; specialist profiles are not separate model processes"}
+
+
 def db():
     c = sqlite3.connect(DB)
     c.row_factory = sqlite3.Row
@@ -997,33 +1065,25 @@ async def _run_specialist_batch_jobs(batch_id: str, job_rows: list):
     await asyncio.gather(*(run_one(row) for row in job_rows))
 
 @app.post("/specialists/batch/{batch_id}/start")
-def start_specialist_batch(batch_id: str, background_tasks: BackgroundTasks,
-                           request: SpecialistBatchStart = SpecialistBatchStart()):
-    """Start a bounded batch slice. Each request can launch at most 12 calls, concurrency at most 4."""
+def start_specialist_batch(batch_id: str, request: SpecialistBatchStart = SpecialistBatchStart()):
+    """Wake the persistent-in-process queue consumer; it drains the whole batch in bounded slices."""
     c = db()
     try:
-        rows = c.execute(
-            "SELECT id,plan FROM jobs WHERE title LIKE ? AND status='queued' ORDER BY id LIMIT ?",
-            ("specialist-batch:" + batch_id + ":%", request.max_jobs)
-        ).fetchall()
-        if not rows:
+        queued = c.execute(
+            "SELECT COUNT(*) AS n FROM jobs WHERE title LIKE ? AND status='queued'",
+            ("specialist-batch:" + batch_id + ":%",)
+        ).fetchone()["n"]
+        total = c.execute(
+            "SELECT COUNT(*) AS n FROM jobs WHERE title LIKE ?",
+            ("specialist-batch:" + batch_id + ":%",)
+        ).fetchone()["n"]
+        if not total:
+            raise HTTPException(404, "Batch not found")
+        if not queued:
             raise HTTPException(409, "No queued jobs remain in this batch")
-        ids = [row["id"] for row in rows]
-        placeholders = ",".join("?" for _ in ids)
-        c.execute("UPDATE jobs SET status='running', updated=? WHERE id IN ("+placeholders+") AND status='queued'",
-                  [time.time(), *ids])
-        c.commit()
-        claimed = c.execute("SELECT id,plan FROM jobs WHERE id IN ("+placeholders+") AND status='running'",
-                            ids).fetchall()
-        if not claimed:
-            raise HTTPException(409, "Batch jobs were claimed by another worker")
-        background_tasks.add_task(_run_specialist_batch_jobs, batch_id, [dict(row) for row in claimed])
-        return {"batch_id":batch_id,"started":len(claimed),"max_parallel_calls":4,
-                "remaining_queued":c.execute(
-                    "SELECT COUNT(*) AS n FROM jobs WHERE title LIKE ? AND status='queued'",
-                    ("specialist-batch:" + batch_id + ":%",)
-                ).fetchone()["n"],
-                "note":"This starts only the requested bounded slice. Repeat start after checking status to continue; provider quotas and costs apply."}
+        return {"batch_id":batch_id,"accepted":True,"queued":queued,
+                "worker":"automatic queue consumer","max_parallel_calls":4,
+                "note":"The worker continuously drains queued jobs. Monitor GET /specialists/batch/{batch_id}; provider quotas apply."}
     finally:
         c.close()
 
