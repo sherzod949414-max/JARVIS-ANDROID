@@ -1019,7 +1019,10 @@ def start_specialist_batch(batch_id: str, background_tasks: BackgroundTasks,
             raise HTTPException(409, "Batch jobs were claimed by another worker")
         background_tasks.add_task(_run_specialist_batch_jobs, batch_id, [dict(row) for row in claimed])
         return {"batch_id":batch_id,"started":len(claimed),"max_parallel_calls":4,
-                "remaining_queued":max(0,3180-len(claimed)),
+                "remaining_queued":c.execute(
+                    "SELECT COUNT(*) AS n FROM jobs WHERE title LIKE ? AND status='queued'",
+                    ("specialist-batch:" + batch_id + ":%",)
+                ).fetchone()["n"],
                 "note":"This starts only the requested bounded slice. Repeat start after checking status to continue; provider quotas and costs apply."}
     finally:
         c.close()
