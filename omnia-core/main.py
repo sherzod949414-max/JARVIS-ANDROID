@@ -108,7 +108,7 @@ class PostgresCursor:
         match = re.match(r"\s*INSERT INTO (memory|jobs|agent_memory|ecosystem_runs)\s*\(", sql, re.I)
         if match and "RETURNING" not in sql.upper():
             sql = sql.rstrip().rstrip(";") + " RETURNING id"
-        sql = sql.replace("?", "%s")
+        sql = sql.replace("%", "%%").replace("?", "%s")
         self._cursor.execute(sql, params or ())
         if match and "RETURNING" in sql.upper():
             row = self._cursor.fetchone()
@@ -116,7 +116,7 @@ class PostgresCursor:
         return self
 
     def executemany(self, sql, rows):
-        self._cursor.executemany(sql.replace("?", "%s"), rows)
+        self._cursor.executemany(sql.replace("%", "%%").replace("?", "%s"), rows)
         return self
 
     def fetchone(self):
