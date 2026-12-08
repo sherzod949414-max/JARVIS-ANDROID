@@ -684,15 +684,28 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         val agentForRequest = selectedAgent
         runIo {
             try {
-                val body = JSONObject().put("message", prompt)
-                    .put("user_id", "android-owner").put("remember", true).put("agent", agentForRequest).toString()
+                val coreAgentIds = setOf("general","voice","memory","research","phone","planner","coding","business","finance","documents","calendar","translator","creative","communications","smarthome","orchestrator","cyber","data","science","education","health","legal","travel","devices","engineering","strategist")
+                val requestUrl: String
+                val body: String
+                val teamMode = agentForRequest == "general" && prompt.length >= 5
+                if (teamMode) {
+                    requestUrl = "$apiBase/execute"
+                    body = JSONObject().put("task", prompt).put("max_specialists", 4).toString()
+                } else if (!coreAgentIds.contains(agentForRequest)) {
+                    requestUrl = "$apiBase/agents/" + android.net.Uri.encode(agentForRequest) + "/run"
+                    body = JSONObject().put("task", prompt).put("remember", true).toString()
+                } else {
+                    requestUrl = "$apiBase/chat"
+                    body = JSONObject().put("message", prompt)
+                        .put("user_id", "android-owner").put("remember", true).put("agent", agentForRequest).toString()
+                }
                 var response = ""
                 var lastError: Exception? = null
                 var completed = false
                 for (attempt in 0..2) {
                     var conn: HttpURLConnection? = null
                     try {
-                        conn = (URL("$apiBase/chat").openConnection() as HttpURLConnection).apply {
+                        conn = (URL(requestUrl).openConnection() as HttpURLConnection).apply {
                             requestMethod = "POST"
                             connectTimeout = 10000
                             readTimeout = 45000
@@ -720,7 +733,9 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 if (!completed) throw lastError ?: Exception("Server javob bermadi")
                 val json = JSONObject(response)
-                val answer = json.optString("answer", json.optString("response", json.optString("reply", response)))
+                val answer = json.optString("final_result",
+                    json.optString("result", json.optString("answer",
+                    json.optString("response", json.optString("reply", response)))))
                 if (answer.isBlank()) throw Exception("Server bo‘sh javob qaytardi")
                 addMessage("OMNIA", answer, false)
                 runOnUiThread {
