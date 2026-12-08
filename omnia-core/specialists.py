@@ -24,11 +24,13 @@ from knowledge_specialists import KNOWLEDGE_SPECIALISTS
 from frontier_specialists import FRONTIER_SPECIALISTS
 from specialists_expansion_v4 import EXTRA_SPECIALISTS_V4
 from specialists_expansion_v5 import EXTRA_SPECIALISTS_V5
+from specialists_expansion_v6 import EXTRA_SPECIALISTS_V6
 SPECIALISTS.extend(EXTRA_SPECIALISTS)
 SPECIALISTS.extend(NEW_SPECIALISTS)
 SPECIALISTS.extend(KNOWLEDGE_SPECIALISTS)
 SPECIALISTS.extend(FRONTIER_SPECIALISTS)
 SPECIALISTS.extend(EXTRA_SPECIALISTS_V4)
 SPECIALISTS.extend(EXTRA_SPECIALISTS_V5)
-assert len(SPECIALISTS) == 3180
-assert len({item["id"] for item in SPECIALISTS}) == 3180
+SPECIALISTS.extend(EXTRA_SPECIALISTS_V6)
+assert len(SPECIALISTS) == 3380
+assert len({item["id"] for item in SPECIALISTS}) == 3380
