@@ -130,6 +130,15 @@ class PostgresCursor:
     def fetchone(self):
         return self._cursor.fetchone()
 
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        row = self.fetchone()
+        if row is None:
+            raise StopIteration
+        return row
+
     def fetchall(self):
         return self._cursor.fetchall()
 
