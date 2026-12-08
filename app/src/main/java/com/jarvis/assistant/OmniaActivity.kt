@@ -98,6 +98,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             prefs.edit().putString("api_base", "https://omnia-core.onrender.com").apply()
         }
         tts = TextToSpeech(this, this)
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         buildUi()
         checkServerStatus()
         addMessage("OMNIA", "Salom. Men OMNIA — shaxsiy AI yordamchingizman. Savol bering yoki vazifa bering. Ovoz, xotira, reja va internet qidiruvi bo‘limlari tayyor.", false)
@@ -107,12 +108,12 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(12))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
             setBackgroundColor(navy)
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(10))
+            setPadding(dp(12), dp(8), dp(12), dp(6))
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.rgb(14, 25, 44))
                 cornerRadius = dp(22).toFloat()
@@ -128,7 +129,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         }
         header.addView(title)
         header.addView(status)
-        header.addView(OmniaOrbView(this), LinearLayout.LayoutParams(-1, dp(150)))
+        header.addView(OmniaOrbView(this), LinearLayout.LayoutParams(-1, dp(76)))
         root.addView(header, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(10)
         })
@@ -194,7 +195,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 9f
             isAllCaps = false
             setTextColor(cyan)
-            minHeight = dp(48)
+            minHeight = dp(38)
             setPadding(dp(4), dp(6), dp(4), dp(6))
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.rgb(19, 37, 57))
