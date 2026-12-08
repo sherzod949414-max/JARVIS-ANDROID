@@ -169,13 +169,21 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         input = EditText(this).apply {
             hint = "OMNIA ga topshiriq bering…"; setHintTextColor(Color.GRAY)
-            setTextColor(white); textSize = 16f; setSingleLine(false)
+            setTextColor(white); textSize = 14f; setSingleLine(false)
+            minLines = 1; maxLines = 2
+            maxHeight = dp(56)
+            gravity = Gravity.CENTER_VERTICAL
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            setPadding(14, 12, 14, 12); setBackgroundColor(panel)
+            setPadding(dp(10), dp(7), dp(10), dp(7)); setBackgroundColor(panel)
         }
-        composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
-        val send = Button(this).apply { text = "YUBOR"; setTextColor(navy); setBackgroundColor(cyan); setOnClickListener { sendMessage() } }
-        composer.addView(send)
+        composer.addView(input, LinearLayout.LayoutParams(0, dp(48), 1f))
+        val send = Button(this).apply {
+            text = "YUBOR"; textSize = 12f; minHeight = dp(44)
+            setPadding(dp(8), 0, dp(8), 0)
+            setTextColor(navy); setBackgroundColor(cyan)
+            setOnClickListener { sendMessage() }
+        }
+        composer.addView(send, LinearLayout.LayoutParams(-2, dp(48)))
         root.addView(composer)
         setContentView(root)
     }
