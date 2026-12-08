@@ -52,29 +52,37 @@ async def stop_specialist_queue_worker():
 async def _specialist_queue_worker():
     """Continuously drain queued specialist jobs with at most four model calls at once."""
     while True:
-        claimed = []
-        c = db()
         try:
-            rows = c.execute(
-                "SELECT id,plan FROM jobs WHERE title LIKE 'specialist-batch:%' AND status='queued' AND updated<=? ORDER BY id LIMIT 12"
-                , (time.time() - 15,)
-            ).fetchall()
-            if rows:
-                ids = [row["id"] for row in rows]
-                placeholders = ",".join("?" for _ in ids)
-                c.execute("UPDATE jobs SET status='running', updated=? WHERE id IN ("+placeholders+") AND status='queued'",
-                          [time.time(), *ids])
-                c.commit()
-                claimed = c.execute(
-                    "SELECT id,plan FROM jobs WHERE id IN ("+placeholders+") AND status='running'",
-                    ids
+            claimed = []
+            c = db()
+            try:
+                rows = c.execute(
+                    "SELECT id,plan FROM jobs WHERE title LIKE 'specialist-batch:%' AND status='queued' AND updated<=? ORDER BY id LIMIT 12",
+                    (time.time() - 15,)
                 ).fetchall()
-        finally:
-            c.close()
-        if claimed:
-            await _run_specialist_batch_jobs("auto", [dict(row) for row in claimed])
-        else:
-            await asyncio.sleep(3)
+                if rows:
+                    ids = [row["id"] for row in rows]
+                    placeholders = ",".join("?" for _ in ids)
+                    c.execute("UPDATE jobs SET status='running', updated=? WHERE id IN ("+placeholders+") AND status='queued'",
+                              [time.time(), *ids])
+                    c.commit()
+                    claimed = c.execute(
+                        "SELECT id,plan FROM jobs WHERE id IN ("+placeholders+") AND status='running'",
+                        ids
+                    ).fetchall()
+            finally:
+                c.close()
+            if claimed:
+                await _run_specialist_batch_jobs("auto", [dict(row) for row in claimed])
+            else:
+                await asyncio.sleep(3)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            # A transient database/provider orchestration error must not permanently kill
+            # the in-process consumer. Leave queued work for the next polling cycle.
+            print("OMNIA specialist queue worker recovered from error: " + str(exc)[:300])
+            await asyncio.sleep(5)
 
 @app.get("/health")
 def health():
