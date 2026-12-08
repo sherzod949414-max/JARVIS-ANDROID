@@ -705,7 +705,7 @@ def create_module(x:ModuleCreate):
 def enable_module(module_id:str):
     c=db()
     known={m["id"] for m in MODULES}
-    known.update(r[0] for r in c.execute("SELECT id FROM custom_modules"))
+    known.update(r["id"] for r in c.execute("SELECT id FROM custom_modules"))
     if module_id not in known:
         raise HTTPException(404,"Unknown module")
     c.execute("INSERT OR REPLACE INTO enabled_modules(module_id,enabled) VALUES(?,?)",
