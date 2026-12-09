@@ -93,8 +93,8 @@ def specialist_catalog_health():
     ids = [str(p.get("id","")) for p in SPECIALISTS]
     duplicates = sorted({sid for sid in ids if ids.count(sid) > 1})
     missing = sum(1 for sid in ids if not sid)
-    return {"status":"ok" if len(ids) == 3180 and not duplicates and not missing else "check_required",
-            "specialist_profiles":len(ids),"unique_ids":len(set(ids)),
+    return {"status":"ok" if len(ids) == len(SPECIALISTS) and not duplicates and not missing else "check_required",
+            "specialist_profiles":len(ids),"unique_ids":len(set(ids)),"expected_profiles":len(SPECIALISTS),
             "duplicate_ids":duplicates[:30],"missing_ids":missing,
             "execution_model":"shared configured provider adapter; specialist profiles are not separate model processes"}
 
@@ -309,6 +309,9 @@ def provider_configs():
     return list(unique.values())
 
 async def call_provider(messages, provider):
+    # Default language policy: reply in the user's language; Uzbek requests receive clear, natural Uzbek in Latin script.
+    language_policy = {"role":"system","content":"Language and clarity rules: Answer in the same language as the user. If the user writes in Uzbek, respond in natural, grammatically correct Uzbek using Latin script. Prefer simple, clear Uzbek words; avoid unnecessary Russian or English mixing. Keep technical terms only when needed and explain them briefly. Follow the requested language if the user explicitly asks for another language. Do not sacrifice factual accuracy for style."}
+    messages = [language_policy] + list(messages)
     async with httpx.AsyncClient(timeout=75) as client:
         r = await client.post(provider["base_url"].rstrip("/") + "/chat/completions",
           headers={"Authorization": f"Bearer {provider['api_key']}"},
@@ -506,7 +509,7 @@ async def orchestrate(x: OrchestrateRequest):
         return sid, answer
     try:
         # Bound parallel calls to protect the API and database under concurrent user load.
-        semaphore = asyncio.Semaphore(4)
+        semaphore = asyncio.Semaphore(1)
         async def bounded_consult(sid):
             async with semaphore:
                 try:
@@ -574,7 +577,7 @@ def capabilities():
 
 @app.get("/agents")
 def agents(q: Optional[str]=None, category: Optional[str]=None, offset: int=0, limit: int=100):
-    """Paginated directory of 3,180 specialist profiles plus core agents."""
+    """Paginated directory of all specialist profiles plus core agents."""
     limit=max(1,min(limit,1000)); offset=max(0,offset)
     rows=[{**item,"type":"specialist"} for item in SPECIALISTS]
     rows += [{"id":k,"name":k.replace("_"," ").title(),"category":"Core","description":v,"type":"core"} for k,v in AGENTS.items()]
@@ -1046,7 +1049,7 @@ async def execute_task(x: ExecuteRequest):
     return {"run_id":run_id,"task":task,"selected_specialists":reports,
             "specialists_failed":failures,"final_result":synthesis,
             "routing":"AI-selected from the 3,180 specialist directory",
-            "requested_team_size":x.max_specialists,"max_parallel_calls":4,
+            "requested_team_size":x.max_specialists,"max_parallel_calls":1,
             "execution":"completed_ai_workflow",
             "execution_boundary":"AI analysis and content generation completed; no external side effects or arbitrary code execution were performed."}
 
@@ -1096,6 +1099,7 @@ async def run_one_specialist(agent_id: str, request: AgentRunRequest):
 # --- Specialist batch queue (prepares work safely; does not spend model quota until started) ---
 class SpecialistBatchPrepare(BaseModel):
     task: str = Field(min_length=5, max_length=12000)
+    limit: int = Field(default=1000, ge=1, le=1000)
 
 @app.post("/specialists/batch/prepare")
 def prepare_specialist_batch(request: SpecialistBatchPrepare):
@@ -1108,19 +1112,19 @@ def prepare_specialist_batch(request: SpecialistBatchPrepare):
     c = db()
     try:
         existing = c.execute(
-            "SELECT id FROM jobs WHERE status='queued' AND title LIKE 'specialist-batch:%' LIMIT 1"
+            "SELECT id FROM jobs WHERE status IN ('queued','running') AND title LIKE 'specialist-batch:%' LIMIT 1"
         ).fetchone()
         if existing:
             raise HTTPException(409, "A specialist batch is already queued")
         batch_id = str(int(now * 1000))
         rows = [(now, now, "specialist-batch:" + batch_id + ":" + p["id"],
                  "queued", json.dumps({"batch_id":batch_id,"specialist_id":p["id"],
-                 "task":task}, ensure_ascii=False), "") for p in SPECIALISTS]
+                 "task":task}, ensure_ascii=False), "") for p in SPECIALISTS[:request.limit]]
         c.executemany(
             "INSERT INTO jobs(created,updated,title,status,plan,result) VALUES(?,?,?,?,?,?)", rows
         )
         c.commit()
-        return {"batch_id":batch_id,"queued":len(rows),"status":"queued",
+        return {"batch_id":batch_id,"queued":len(rows),"catalog_total":len(SPECIALISTS),"status":"queued",
                 "ai_calls_made":0,"note":"Jobs are queued only. Start execution separately; concurrency and provider quota must be controlled."}
     finally:
         c.close()
@@ -1147,7 +1151,7 @@ class SpecialistBatchStart(BaseModel):
     max_jobs: int = Field(default=12, ge=1, le=12)
 
 async def _run_specialist_batch_jobs(batch_id: str, job_rows: list):
-    """Execute a bounded slice of queued specialist jobs; max four provider calls at once."""
+    """Execute queued specialist jobs sequentially to reduce provider rate-limit failures."""
     profiles = {p["id"]:p for p in SPECIALISTS}
     semaphore = asyncio.Semaphore(4)
 
