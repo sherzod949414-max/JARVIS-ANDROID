@@ -23,6 +23,9 @@ class MainActivity : Activity() {
     private lateinit var connect: Button
     private lateinit var agents: Button
     private lateinit var send: Button
+    private lateinit var batchTest: Button
+    private lateinit var batchStatus: Button
+    private var activeBatchId: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,6 +69,10 @@ class MainActivity : Activity() {
         root.addView(prompt)
         send = Button(this).apply { text = "YUBORISH" }
         root.addView(send)
+        batchTest = Button(this).apply { text = "1 000 MUTAXASSISNI SINASH" }
+        root.addView(batchTest)
+        batchStatus = Button(this).apply { text = "SINOV NATIJASINI TEKSHIRISH" }
+        root.addView(batchStatus)
         output = text("Javoblar shu yerda ko‘rinadi.", 15f, Color.rgb(220, 230, 245))
         val panel = ScrollView(this).apply {
             addView(output)
@@ -75,6 +82,29 @@ class MainActivity : Activity() {
         root.gravity = Gravity.TOP
         setContentView(ScrollView(this).apply { addView(root) })
 
+        activeBatchId = prefs.getString("active_batch_id", "") ?: ""
+        batchTest.setOnClickListener {
+            val base = baseUrl() ?: return@setOnClickListener
+            prefs.edit().putString("api_base", base).apply()
+            val task = "Siz o‘z sohangiz bo‘yicha mutaxassissiz. O‘z sohangizdagi oddiy bir muammoni tanlang, sababini tushuntiring, amaliy yechimni bosqichma-bosqich taklif qiling va natijani qanday tekshirishni yozing. Javobni sodda, tabiiy, grammatik jihatdan to‘g‘ri o‘zbek tilida, lotin yozuvida bering. Keraksiz ruscha va inglizcha so‘zlarni ishlatmang. Bilmagan ma’lumotingizni o‘ylab topmang."
+            val payload = JSONObject().put("task", task).put("limit", 1000).toString()
+            request("POST", "$base/specialists/batch/prepare", payload) { body ->
+                val j = JSONObject(body)
+                activeBatchId = j.optString("batch_id", "")
+                prefs.edit().putString("active_batch_id", activeBatchId).apply()
+                output.text = "1 000 mutaxassis uchun sinov navbatga qo‘yildi.\\nBatch: $activeBatchId\\n" + body
+            }
+        }
+        batchStatus.setOnClickListener {
+            val base = baseUrl() ?: return@setOnClickListener
+            if (activeBatchId.isBlank()) { output.text = "Avval 1 000 mutaxassis sinovini boshlang."; return@setOnClickListener }
+            request("GET", "$base/specialists/batch/$activeBatchId", null) { body ->
+                val j = JSONObject(body)
+                output.text = "Sinov holati: $activeBatchId\\nJami: ${j.optInt("total")}\\n" +
+                    "Bajarildi: ${j.optInt("completed")}\\nXato: ${j.optInt("failed")}\\n" +
+                    "Navbatda: ${j.optInt("queued")}\\n\\n" + body
+            }
+        }
         connect.setOnClickListener {
             val base = baseUrl() ?: return@setOnClickListener
             prefs.edit().putString("api_base", base).apply()
