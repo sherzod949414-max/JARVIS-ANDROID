@@ -1125,9 +1125,34 @@ def prepare_specialist_batch(request: SpecialistBatchPrepare):
         )
         c.commit()
         return {"batch_id":batch_id,"queued":len(rows),"catalog_total":len(SPECIALISTS),"status":"queued",
-                "ai_calls_made":0,"note":"Jobs are queued only. Start execution separately; concurrency and provider quota must be controlled."}
+                "ai_calls_made":0,"note":"Jobs are queued; the background worker processes them sequentially using the configured shared model provider. Provider quotas still apply."}
     finally:
         c.close()
+
+@app.get("/specialists/batch/{batch_id}/results")
+def specialist_batch_results(batch_id: str, offset: int = 0, limit: int = 20):
+    """Return a small page of raw specialist responses for human quality review."""
+    offset = max(0, offset)
+    limit = max(1, min(limit, 50))
+    c = db()
+    try:
+        rows = c.execute(
+            "SELECT id,title,status,result,updated FROM jobs WHERE title LIKE ? ORDER BY id LIMIT ? OFFSET ?",
+            ("specialist-batch:" + batch_id + ":%", limit, offset)
+        ).fetchall()
+        total = c.execute(
+            "SELECT COUNT(*) AS n FROM jobs WHERE title LIKE ?",
+            ("specialist-batch:" + batch_id + ":%",)
+        ).fetchone()["n"]
+        if not total:
+            raise HTTPException(404, "Batch not found")
+        return {"batch_id":batch_id,"total":total,"offset":offset,"limit":limit,
+                "results":[{"job_id":row["id"],"specialist_id":row["title"].split(":",2)[-1],
+                            "status":row["status"],"result":row["result"],"updated":row["updated"]}
+                           for row in rows]}
+    finally:
+        c.close()
+
 
 @app.get("/specialists/batch/{batch_id}")
 def specialist_batch_status(batch_id: str):
