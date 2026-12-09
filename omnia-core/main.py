@@ -314,8 +314,25 @@ async def call_provider(messages, provider):
           headers={"Authorization": f"Bearer {provider['api_key']}"},
           json={"model": provider["model"], "messages": messages, "temperature": 0.25})
     if r.status_code >= 400:
-        raise RuntimeError("provider returned HTTP " + str(r.status_code))
-    return r.json()["choices"][0]["message"]["content"]
+        # Surface safe upstream diagnostics without exposing provider credentials.
+        detail = ""
+        try:
+            payload = r.json()
+            error = payload.get("error", {}) if isinstance(payload, dict) else {}
+            if isinstance(error, dict):
+                detail = str(error.get("message") or error.get("code") or error.get("type") or "")
+        except (ValueError, TypeError):
+            pass
+        request_id = r.headers.get("x-request-id") or r.headers.get("request-id")
+        suffix = ("; " + detail[:240]) if detail else ""
+        if request_id:
+            suffix += "; request_id=" + request_id[:100]
+        raise RuntimeError("provider returned HTTP " + str(r.status_code) + suffix)
+    try:
+        payload = r.json()
+        return payload["choices"][0]["message"]["content"]
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError("provider returned an invalid chat-completion response") from exc
 
 async def model(messages):
     """Use configured providers in order; fall back when one provider is unavailable."""
@@ -327,7 +344,7 @@ async def model(messages):
         try:
             return await call_provider(messages, provider)
         except Exception as exc:
-            failures.append(provider["name"] + ": " + str(exc)[:120])
+            failures.append(provider["name"] + ": " + str(exc)[:320])
     raise HTTPException(502, "All configured AI providers failed: " + "; ".join(failures)[:500])
 
 
