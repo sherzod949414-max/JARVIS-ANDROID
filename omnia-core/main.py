@@ -896,6 +896,24 @@ async def web_search(q:str,limit:int=6):
         raise HTTPException(502,"Web search failed: "+str(exc)[:180])
 
 
+async def _execute_single_model_fallback(task: str, reason: str):
+    """Keep complex tasks usable when multi-specialist orchestration/provider quotas fail."""
+    try:
+        answer = await model([
+            {"role":"system","content":SYSTEM+"\\nComplete the user's task directly in Uzbek unless requested otherwise. Follow the requested format. For plans, include practical steps, assumptions, costs, revenue, net profit and risks where relevant. Show arithmetic and cross-check totals. Label estimates clearly; do not invent current market facts."},
+            {"role":"user","content":task}
+        ])
+    except HTTPException as exc:
+        raise HTTPException(status_code=exc.status_code,
+            detail="Multi-specialist workflow failed ("+str(reason)[:180]+"); single-model fallback also failed: "+str(exc.detail)[:500]) from exc
+    return {"run_id":None,"task":task,"selected_specialists":[],
+        "specialists_failed":[{"stage":"multi_specialist_orchestration","error":str(reason)[:500]}],
+        "final_result":answer,"routing":"single-model fallback after multi-specialist failure",
+        "requested_team_size":None,"max_parallel_calls":1,
+        "execution":"completed_single_model_fallback",
+        "execution_boundary":"One configured AI model generated the deliverable; no external side effects or arbitrary code execution were performed."}
+
+
 @app.post("/execute")
 async def execute_task(x: ExecuteRequest):
     """Route a task to relevant specialist profiles, run their work, and synthesize a deliverable.
@@ -944,10 +962,13 @@ async def execute_task(x: ExecuteRequest):
         candidates = SPECIALISTS[:36]
     candidate_view = [{"id":p["id"],"name":p["name"],"domain":p["domain"],
                        "role":p["role"],"description":p["description"][:240]} for p in candidates]
-    route_raw = await model([
-        {"role":"system","content":SYSTEM+"\nYou are OMNIA's specialist dispatcher. Choose the smallest useful team for the task from the supplied candidate profiles. Return ONLY valid JSON: {\"specialist_ids\":[...],\"reason\":\"...\"}. Choose 2 to "+str(x.max_specialists)+" IDs, only from the supplied list. Prefer complementary expertise; do not invent IDs."},
-        {"role":"user","content":"TASK:\n"+task+"\n\nCANDIDATES:\n"+json.dumps(candidate_view,ensure_ascii=False)}
-    ])
+    try:
+        route_raw = await model([
+            {"role":"system","content":SYSTEM+"\nYou are OMNIA's specialist dispatcher. Choose the smallest useful team for the task from the supplied candidate profiles. Return ONLY valid JSON: {\"specialist_ids\":[...],\"reason\":\"...\"}. Choose 2 to "+str(x.max_specialists)+" IDs, only from the supplied list. Prefer complementary expertise; do not invent IDs."},
+            {"role":"user","content":"TASK:\n"+task+"\n\nCANDIDATES:\n"+json.dumps(candidate_view,ensure_ascii=False)}
+        ])
+    except Exception as exc:
+        return await _execute_single_model_fallback(task, 'dispatcher failed: '+str(exc)[:320])
     try:
         match = re.search(r"\{.*\}", route_raw, re.S)
         route_data = json.loads(match.group(0)) if match else {}
@@ -1003,11 +1024,16 @@ async def execute_task(x: ExecuteRequest):
             finally:
                 journal.close()
     if len(reports) < 2:
-        raise HTTPException(502, "At least two specialists must complete successfully; failures: "+json.dumps(failures))
-    synthesis = await model([
-        {"role":"system","content":SYSTEM+"\nYou are OMNIA's chief orchestrator. Combine the specialist work into one complete, coherent deliverable that directly addresses the task. Resolve contradictions, identify consensus and disagreements, include concrete next steps and risks, and distinguish facts from assumptions. Do not invent research citations or claim external actions. Mention failed specialists if any."},
-        {"role":"user","content":"USER TASK:\n"+task+"\n\nSPECIALIST WORK:\n"+json.dumps(reports,ensure_ascii=False)+"\n\nFAILURES:\n"+json.dumps(failures,ensure_ascii=False)}
-    ])
+        return await _execute_single_model_fallback(
+            task, "fewer than two specialists completed: "+json.dumps(failures, ensure_ascii=False)[:700]
+        )
+    try:
+        synthesis = await model([
+            {"role":"system","content":SYSTEM+"\nYou are OMNIA's chief orchestrator. Combine the specialist work into one complete, coherent deliverable that directly addresses the task. Resolve contradictions, identify consensus and disagreements, include concrete next steps and risks, and distinguish facts from assumptions. Do not invent research citations or claim external actions. Mention failed specialists if any."},
+            {"role":"user","content":"USER TASK:\n"+task+"\n\nSPECIALIST WORK:\n"+json.dumps(reports,ensure_ascii=False)+"\n\nFAILURES:\n"+json.dumps(failures,ensure_ascii=False)}
+        ])
+    except Exception as exc:
+        return await _execute_single_model_fallback(task, 'synthesis failed: '+str(exc)[:320])
     c = db()
     try:
         now = time.time()
