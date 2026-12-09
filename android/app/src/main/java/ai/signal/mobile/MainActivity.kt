@@ -112,7 +112,7 @@ class MainActivity : Activity() {
             val base = baseUrl() ?: return@setOnClickListener
             if (activeBatchId.isBlank()) { output.text = "Avval 1 000 mutaxassis sinovini boshlang."; return@setOnClickListener }
             request("GET", "$base/specialists/batch/$activeBatchId/results?offset=0&limit=10", null) { body ->
-                output.text = "Sinov javoblaridan dastlabki 10 tasi. Ular alohida ko‘rib chiqilishi kerak; javob olindi degani sifatli deb baholandi degani emas.\\n\\n" + body
+                output.text = "Sinov javoblaridan dastlabki 10 tasi. Ular alohida ko‘rib chiqilishi kerak; javob olindi degani sifatli deb baholandi degani emas.\n\n" + body
             }
         }
         connect.setOnClickListener {
