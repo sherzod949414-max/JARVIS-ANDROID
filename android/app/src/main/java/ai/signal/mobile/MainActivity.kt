@@ -92,7 +92,7 @@ class MainActivity : Activity() {
                 val j = JSONObject(body)
                 activeBatchId = j.optString("batch_id", "")
                 prefs.edit().putString("active_batch_id", activeBatchId).apply()
-                output.text = "1 000 mutaxassis uchun sinov navbatga qo‘yildi.\\nBatch: $activeBatchId\\n" + body
+                output.text = "1 000 mutaxassis uchun sinov navbatga qo‘yildi.\nBatch: $activeBatchId\n" + body
             }
         }
         batchStatus.setOnClickListener {
@@ -100,9 +100,9 @@ class MainActivity : Activity() {
             if (activeBatchId.isBlank()) { output.text = "Avval 1 000 mutaxassis sinovini boshlang."; return@setOnClickListener }
             request("GET", "$base/specialists/batch/$activeBatchId", null) { body ->
                 val j = JSONObject(body)
-                output.text = "Sinov holati: $activeBatchId\\nJami: ${j.optInt("total")}\\n" +
-                    "Bajarildi: ${j.optInt("completed")}\\nXato: ${j.optInt("failed")}\\n" +
-                    "Navbatda: ${j.optInt("queued")}\\n\\n" + body
+                output.text = "Sinov holati: $activeBatchId\nJami: ${j.optInt("total")}\n" +
+                    "Bajarildi: ${j.optInt("completed")}\nXato: ${j.optInt("failed")}\n" +
+                    "Navbatda: ${j.optInt("queued")}\n\n" + body
             }
         }
         connect.setOnClickListener {
