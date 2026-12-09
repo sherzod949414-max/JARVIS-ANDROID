@@ -25,6 +25,7 @@ class MainActivity : Activity() {
     private lateinit var send: Button
     private lateinit var batchTest: Button
     private lateinit var batchStatus: Button
+    private lateinit var batchResults: Button
     private var activeBatchId: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,6 +74,8 @@ class MainActivity : Activity() {
         root.addView(batchTest)
         batchStatus = Button(this).apply { text = "SINOV NATIJASINI TEKSHIRISH" }
         root.addView(batchStatus)
+        batchResults = Button(this).apply { text = "MUTAXASSIS JAVOBLARINI KO‘RISH" }
+        root.addView(batchResults)
         output = text("Javoblar shu yerda ko‘rinadi.", 15f, Color.rgb(220, 230, 245))
         val panel = ScrollView(this).apply {
             addView(output)
@@ -103,6 +106,13 @@ class MainActivity : Activity() {
                 output.text = "Sinov holati: $activeBatchId\nJami: ${j.optInt("total")}\n" +
                     "Bajarildi: ${j.optInt("completed")}\nXato: ${j.optInt("failed")}\n" +
                     "Navbatda: ${j.optInt("queued")}\n\n" + body
+            }
+        }
+        batchResults.setOnClickListener {
+            val base = baseUrl() ?: return@setOnClickListener
+            if (activeBatchId.isBlank()) { output.text = "Avval 1 000 mutaxassis sinovini boshlang."; return@setOnClickListener }
+            request("GET", "$base/specialists/batch/$activeBatchId/results?offset=0&limit=10", null) { body ->
+                output.text = "Sinov javoblaridan dastlabki 10 tasi. Ular alohida ko‘rib chiqilishi kerak; javob olindi degani sifatli deb baholandi degani emas.\\n\\n" + body
             }
         }
         connect.setOnClickListener {
