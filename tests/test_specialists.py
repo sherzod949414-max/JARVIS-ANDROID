@@ -5,8 +5,8 @@ from knowledge import parse_search_results, reconstruct_abstract, openalex_recor
 
 
 class SpecialistCatalogTests(unittest.TestCase):
-    def test_three_thousand_three_hundred_eighty_unique_specialists(self):
-        self.assertEqual(len(SPECIALISTS), 3580)
+    def test_three_thousand_seven_hundred_eighty_unique_specialists(self):
+        self.assertEqual(len(SPECIALISTS), 3780)
         ids = [item["id"] for item in SPECIALISTS]
         self.assertEqual(len(ids), len(set(ids)))
 
@@ -40,6 +40,12 @@ class SpecialistCatalogTests(unittest.TestCase):
 
     def test_generation_seven_has_two_hundred_profiles_in_ten_domains(self):
         generation = [item for item in SPECIALISTS if item.get("generation") == 7]
+        self.assertEqual(len(generation), 200)
+        self.assertEqual(len({item["domain"] for item in generation}), 10)
+        self.assertEqual(len({item["id"] for item in generation}), 200)
+
+    def test_generation_eight_has_two_hundred_profiles_in_ten_domains(self):
+        generation = [item for item in SPECIALISTS if item.get("generation") == 8]
         self.assertEqual(len(generation), 200)
         self.assertEqual(len({item["domain"] for item in generation}), 10)
         self.assertEqual(len({item["id"] for item in generation}), 200)
