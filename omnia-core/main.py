@@ -900,7 +900,7 @@ async def _execute_single_model_fallback(task: str, reason: str):
     """Keep complex tasks usable when multi-specialist orchestration/provider quotas fail."""
     try:
         answer = await model([
-            {"role":"system","content":SYSTEM+"\\nComplete the user's task directly in Uzbek unless requested otherwise. Follow the requested format. For plans, include practical steps, assumptions, costs, revenue, net profit and risks where relevant. Show arithmetic and cross-check totals. Label estimates clearly; do not invent current market facts."},
+            {"role":"system","content":SYSTEM+"\nComplete the user's task directly in Uzbek unless requested otherwise. Follow the requested format. For plans, include practical steps, assumptions, costs, revenue, net profit and risks where relevant. Show arithmetic and cross-check totals. Label estimates clearly; do not invent current market facts."},
             {"role":"user","content":task}
         ])
     except HTTPException as exc:
