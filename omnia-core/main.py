@@ -1055,6 +1055,12 @@ async def execute_task(x: ExecuteRequest):
             {"role":"system","content":SYSTEM+"\nYou are OMNIA's specialist dispatcher. Choose the smallest useful team for the task from the supplied candidate profiles. Return ONLY valid JSON: {\"specialist_ids\":[...],\"reason\":\"...\"}. Choose 2 to "+str(x.max_specialists)+" IDs, only from the supplied list. Prefer complementary expertise; do not invent IDs."},
             {"role":"user","content":"TASK:\n"+task+"\n\nCANDIDATES:\n"+json.dumps(candidate_view,ensure_ascii=False)}
         ])
+    except HTTPException as exc:
+        # A provider quota response is temporary unavailability, not a routing failure.
+        # Do not immediately call the same exhausted provider again via fallback.
+        if exc.status_code == 503:
+            raise
+        return await _execute_single_model_fallback(task, 'dispatcher failed: '+str(exc.detail)[:320])
     except Exception as exc:
         return await _execute_single_model_fallback(task, 'dispatcher failed: '+str(exc)[:320])
     try:
