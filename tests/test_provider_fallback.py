@@ -33,7 +33,7 @@ class ProviderFallbackTests(unittest.TestCase):
             with self.assertRaises(main.HTTPException) as error:
                 asyncio.run(main.model([{"role": "user", "content": "hello"}]))
             self.assertEqual(error.exception.status_code, 502)
-            self.assertIn("All configured AI providers failed", error.exception.detail)
+            self.assertIn("AI provider temporarily unavailable", error.exception.detail)
 
 
 if __name__ == "__main__":
