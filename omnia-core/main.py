@@ -50,14 +50,14 @@ async def stop_specialist_queue_worker():
         _worker_task = None
 
 async def _specialist_queue_worker():
-    """Continuously drain queued specialist jobs with at most four model calls at once."""
+    """Drain one specialist job at a time to respect shared-provider rate limits."""
     while True:
         try:
             claimed = []
             c = db()
             try:
                 rows = c.execute(
-                    "SELECT id,plan FROM jobs WHERE title LIKE 'specialist-batch:%' AND status='queued' AND updated<=? ORDER BY id LIMIT 12",
+                    "SELECT id,plan FROM jobs WHERE title LIKE 'specialist-batch:%' AND status='queued' AND updated<=? ORDER BY id LIMIT 1",
                     (time.time() - 15,)
                 ).fetchall()
                 if rows:
@@ -308,47 +308,79 @@ def provider_configs():
         unique[item["name"]] = item
     return list(unique.values())
 
+# Serialize upstream model calls and honor provider cooldowns after 429 responses.
+# This deliberately favors reliability over burst throughput on free/shared API quotas.
+_PROVIDER_CALL_SEMAPHORE = asyncio.Semaphore(1)
+_PROVIDER_COOLDOWN_UNTIL = {}
+_PROVIDER_MAX_RETRIES = 2
+
 async def call_provider(messages, provider):
     # Default language policy: reply in the user's language; Uzbek requests receive clear, natural Uzbek in Latin script.
     language_policy = {"role":"system","content":"Language and clarity rules: Answer in the same language as the user. If the user writes in Uzbek, respond in natural, grammatically correct Uzbek using Latin script. Prefer simple, clear Uzbek words; avoid unnecessary Russian or English mixing. Keep technical terms only when needed and explain them briefly. Follow the requested language if the user explicitly asks for another language. Do not sacrifice factual accuracy for style."}
     messages = [language_policy] + list(messages)
-    async with httpx.AsyncClient(timeout=75) as client:
-        r = await client.post(provider["base_url"].rstrip("/") + "/chat/completions",
-          headers={"Authorization": f"Bearer {provider['api_key']}"},
-          json={"model": provider["model"], "messages": messages, "temperature": 0.25})
-    if r.status_code >= 400:
-        # Surface safe upstream diagnostics without exposing provider credentials.
-        detail = ""
-        try:
-            payload = r.json()
-            error = payload.get("error", {}) if isinstance(payload, dict) else {}
-            if isinstance(error, dict):
-                detail = str(error.get("message") or error.get("code") or error.get("type") or "")
-        except (ValueError, TypeError):
-            pass
-        request_id = r.headers.get("x-request-id") or r.headers.get("request-id")
-        suffix = ("; " + detail[:240]) if detail else ""
-        if request_id:
-            suffix += "; request_id=" + request_id[:100]
-        raise RuntimeError("provider returned HTTP " + str(r.status_code) + suffix)
-    try:
-        payload = r.json()
-        return payload["choices"][0]["message"]["content"]
-    except (ValueError, KeyError, IndexError, TypeError) as exc:
-        raise RuntimeError("provider returned an invalid chat-completion response") from exc
+    provider_key = provider["name"]
+    async with _PROVIDER_CALL_SEMAPHORE:
+        for attempt in range(_PROVIDER_MAX_RETRIES + 1):
+            cooldown = _PROVIDER_COOLDOWN_UNTIL.get(provider_key, 0) - time.time()
+            if cooldown > 0:
+                await asyncio.sleep(cooldown)
+            async with httpx.AsyncClient(timeout=75) as client:
+                r = await client.post(provider["base_url"].rstrip("/") + "/chat/completions",
+                  headers={"Authorization": f"Bearer {provider['api_key']}"},
+                  json={"model": provider["model"], "messages": messages, "temperature": 0.25})
+            if r.status_code == 429:
+                try:
+                    retry_after = float(r.headers.get("retry-after", ""))
+                except (TypeError, ValueError):
+                    retry_after = min(5 * (2 ** attempt), 30)
+                retry_after = max(1, min(retry_after, 60))
+                _PROVIDER_COOLDOWN_UNTIL[provider_key] = time.time() + retry_after
+                if attempt < _PROVIDER_MAX_RETRIES:
+                    await asyncio.sleep(retry_after)
+                    continue
+            elif r.status_code in (500, 502, 503, 504) and attempt < _PROVIDER_MAX_RETRIES:
+                await asyncio.sleep(min(2 ** (attempt + 1), 8))
+                continue
+            if r.status_code >= 400:
+                # Surface safe upstream diagnostics without exposing provider credentials.
+                detail = ""
+                try:
+                    payload = r.json()
+                    error = payload.get("error", {}) if isinstance(payload, dict) else {}
+                    if isinstance(error, dict):
+                        detail = str(error.get("message") or error.get("code") or error.get("type") or "")
+                except (ValueError, TypeError):
+                    pass
+                request_id = r.headers.get("x-request-id") or r.headers.get("request-id")
+                suffix = ("; " + detail[:240]) if detail else ""
+                if request_id:
+                    suffix += "; request_id=" + request_id[:100]
+                if r.status_code == 429:
+                    suffix += "; retry_after=" + str(retry_after)
+                raise RuntimeError("provider returned HTTP " + str(r.status_code) + suffix)
+            _PROVIDER_COOLDOWN_UNTIL.pop(provider_key, None)
+            try:
+                payload = r.json()
+                return payload["choices"][0]["message"]["content"]
+            except (ValueError, KeyError, IndexError, TypeError) as exc:
+                raise RuntimeError("provider returned an invalid chat-completion response") from exc
 
 async def model(messages):
-    """Use configured providers in order; fall back when one provider is unavailable."""
+    """Use configured providers in order; surface quota exhaustion as temporary unavailability."""
     providers = provider_configs()
     if not providers:
         raise HTTPException(503, "AI_API_KEY serverda sozlanmagan")
     failures = []
+    rate_limited = False
     for provider in providers:
         try:
             return await call_provider(messages, provider)
         except Exception as exc:
-            failures.append(provider["name"] + ": " + str(exc)[:320])
-    raise HTTPException(502, "All configured AI providers failed: " + "; ".join(failures)[:500])
+            message = str(exc)
+            rate_limited = rate_limited or "HTTP 429" in message
+            failures.append(provider["name"] + ": " + message[:320])
+    status_code = 503 if rate_limited else 502
+    raise HTTPException(status_code, "AI provider temporarily unavailable: " + "; ".join(failures)[:500])
 
 
 
@@ -1036,7 +1068,7 @@ async def execute_task(x: ExecuteRequest):
     if len(selected_ids) < 2:
         selected_ids = [p["id"] for p in candidates[:x.max_specialists]]
     profiles = {p["id"]:p for p in SPECIALISTS}
-    semaphore = asyncio.Semaphore(4)
+    semaphore = asyncio.Semaphore(1)
 
     async def run_specialist(sid):
         profile = profiles[sid]
@@ -1229,9 +1261,9 @@ class SpecialistBatchStart(BaseModel):
     max_jobs: int = Field(default=12, ge=1, le=12)
 
 async def _run_specialist_batch_jobs(batch_id: str, job_rows: list):
-    """Execute queued specialist jobs sequentially to reduce provider rate-limit failures."""
+    """Execute queued specialist jobs one at a time to reduce provider rate-limit failures."""
     profiles = {p["id"]:p for p in SPECIALISTS}
-    semaphore = asyncio.Semaphore(4)
+    semaphore = asyncio.Semaphore(1)
 
     async def run_one(row):
         job_id = row["id"]
@@ -1302,7 +1334,7 @@ def start_specialist_batch(batch_id: str, request: SpecialistBatchStart = Specia
         if not queued:
             raise HTTPException(409, "No queued jobs remain in this batch")
         return {"batch_id":batch_id,"accepted":True,"queued":queued,
-                "worker":"automatic queue consumer","max_parallel_calls":4,
+                "worker":"automatic queue consumer","max_parallel_calls":1,
                 "note":"The worker continuously drains queued jobs. Monitor GET /specialists/batch/{batch_id}; provider quotas apply."}
     finally:
         c.close()
