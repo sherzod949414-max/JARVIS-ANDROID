@@ -55,6 +55,9 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private val panel = Color.rgb(22, 32, 53)
     private val cyan = Color.rgb(74, 220, 235)
     private val white = Color.rgb(238, 245, 255)
+    private var lightTheme = false
+    private lateinit var rootLayout: LinearLayout
+    private lateinit var headerLayout: LinearLayout
     private val apiBase get() = prefs.getString("api_base", "")!!.trim().trimEnd('/')
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
@@ -152,9 +155,10 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         actionButton(actions2, "QIDIRUV", ::webSearch)
         actionButton(actions2, "AGENT TANLASH", ::chooseAgent)
         actionButton(actions2, "SOZLAMA", ::configureApi)
+        actionButton(actions2, "FON", ::toggleTheme)
         root.addView(actions2)
         val agentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actionButton(agentRow, "3 180 MUTAXASSIS", ::openSpecialists)
+        actionButton(agentRow, "3 980 MUTAXASSIS", ::openSpecialists)
         actionButton(agentRow, "EKO TIZIM", ::openEcosystem)
         actionButton(agentRow, "OCHIQ BILIM", ::importOpenKnowledge)
         root.addView(agentRow)
@@ -186,7 +190,50 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         }
         composer.addView(send, LinearLayout.LayoutParams(-2, dp(48)))
         root.addView(composer)
+        rootLayout = root
+        headerLayout = header
+        lightTheme = prefs.getBoolean("light_theme", false)
+        applyTheme()
         setContentView(root)
+    }
+
+    private fun toggleTheme() {
+        lightTheme = !lightTheme
+        prefs.edit().putBoolean("light_theme", lightTheme).apply()
+        applyTheme()
+        addMessage("OMNIA • DIZAYN",
+            if (lightTheme) "Yorug‘ fon yoqildi." else "Qorong‘i fon yoqildi.", false)
+    }
+
+    private fun applyTheme() {
+        if (!::rootLayout.isInitialized || !::headerLayout.isInitialized) return
+        val backgroundColor = if (lightTheme) Color.rgb(232, 240, 248) else navy
+        val headerColor = if (lightTheme) Color.rgb(210, 225, 239) else Color.rgb(14, 25, 44)
+        val cardColor = if (lightTheme) Color.rgb(250, 253, 255) else panel
+        val textColor = if (lightTheme) Color.rgb(22, 37, 55) else white
+        val accentColor = if (lightTheme) Color.rgb(0, 105, 145) else cyan
+        rootLayout.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            if (lightTheme) intArrayOf(Color.rgb(244, 248, 252), backgroundColor)
+            else intArrayOf(Color.rgb(7, 13, 27), Color.rgb(18, 35, 57))
+        )
+        headerLayout.background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(headerColor)
+            cornerRadius = dp(22).toFloat()
+            setStroke(dp(1), if (lightTheme) Color.rgb(110, 150, 180) else Color.rgb(48, 91, 116))
+        }
+        input.setTextColor(textColor)
+        input.setHintTextColor(if (lightTheme) Color.DKGRAY else Color.GRAY)
+        feed.setBackgroundColor(backgroundColor)
+        for (i in 0 until feed.childCount) {
+            val card = feed.getChildAt(i) as? LinearLayout ?: continue
+            card.setBackgroundColor(cardColor)
+            for (j in 0 until card.childCount) {
+                val label = card.getChildAt(j) as? TextView ?: continue
+                label.setTextColor(if (j == 0) accentColor else textColor)
+            }
+        }
+        status.setTextColor(if (lightTheme) Color.DKGRAY else Color.LTGRAY)
     }
 
     private fun actionButton(parent: LinearLayout, label: String, action: () -> Unit) {

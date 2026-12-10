@@ -755,6 +755,53 @@ def disable_module(module_id:str):
     if not cur.rowcount: raise HTTPException(404,"Module is not enabled")
     return {"module_id":module_id,"enabled":False}
 
+def find_internal_knowledge(c, query: str, agent_id: str = "", limit: int = 8):
+    """Search OMNIA's own saved specialist sources and memories for relevant terms."""
+    terms = [term for term in re.findall(r"[\w-]{3,}", query.casefold())[:8]]
+    if not terms:
+        return []
+    where = " OR ".join(["LOWER(title || ' ' || snippet) LIKE ?" for _ in terms])
+    params = [f"%{term}%" for term in terms]
+    results = []
+    specialist_filter = " AND agent_id=?" if agent_id else ""
+    specialist_params = params + ([agent_id] if agent_id else [])
+    rows = c.execute(
+        "SELECT agent_id,title,url,snippet,source,created FROM specialist_knowledge WHERE (" + where + ")" + specialist_filter + " ORDER BY created DESC LIMIT ?",
+        specialist_params + [max(1, min(limit, 12))]
+    ).fetchall()
+    for row in rows:
+        item = dict(row)
+        item["kind"] = "specialist_knowledge"
+        results.append(item)
+    memory_where = " OR ".join(["LOWER(content) LIKE ?" for _ in terms])
+    memory_rows = c.execute(
+        "SELECT 'user_memory' AS kind, content, created FROM memory WHERE (" + memory_where + ") ORDER BY created DESC LIMIT ?",
+        params + [max(1, min(limit, 12))]
+    ).fetchall()
+    results.extend(dict(row) for row in memory_rows)
+    if agent_id:
+        agent_rows = c.execute(
+            "SELECT 'agent_memory' AS kind, content, created FROM agent_memory WHERE agent_id=? AND (" + memory_where + ") ORDER BY created DESC LIMIT ?",
+            [agent_id] + params + [max(1, min(limit, 12))]
+        ).fetchall()
+        results.extend(dict(row) for row in agent_rows)
+    return results[:max(1, min(limit * 2, 20))]
+
+
+@app.get("/knowledge/search")
+def search_own_knowledge(q: str, agent_id: str = "", limit: int = 8):
+    """Search saved OMNIA knowledge and memory without calling an external search engine."""
+    if len(q.strip()) < 2 or len(q) > 500:
+        raise HTTPException(400, "q must contain 2..500 characters")
+    c = db()
+    try:
+        items = find_internal_knowledge(c, q, agent_id, limit)
+        return {"query": q, "count": len(items), "items": items,
+                "source": "OMNIA internal saved knowledge and memory"}
+    finally:
+        c.close()
+
+
 @app.post("/chat")
 async def chat(x:Chat):
     c=db()
@@ -771,9 +818,15 @@ async def chat(x:Chat):
     agent_note_context = "\nPersistent notes for this agent:\n" + "\n".join("- " + row["content"] for row in agent_notes) if agent_notes else ""
     knowledge_rows = c.execute("SELECT title,url,snippet FROM specialist_knowledge WHERE agent_id=? ORDER BY created DESC LIMIT 8", (agent,)).fetchall() if specialist else []
     knowledge_context = "\nSpecialist saved web research (leads; verify dates and source reliability):\n" + "\n".join(f"- {r['title']}: {r['snippet']} [Source: {r['url']}]" for r in knowledge_rows) if knowledge_rows else ""
+    internal_hits = find_internal_knowledge(c, x.message, agent if specialist else "", 8)
+    internal_context = "\nRelevant matches from OMNIA's own saved knowledge (use only if relevant; preserve source links):\n" + "\n".join(
+        (f"- [{item.get('kind')}] {item.get('title', 'Saved note')}: {item.get('snippet', item.get('content', ''))} " +
+         (f"[Source: {item.get('url')}]" if item.get("url") else ""))
+        for item in internal_hits
+    ) if internal_hits else ""
     specialist_prompt = (specialist["description"] + " Domain: " + specialist["domain"] + ". Role: " + specialist["role"] + ".") if specialist else AGENTS.get(agent, AGENTS["general"])
     answer=await model([
-      {"role":"system","content":SYSTEM+"\nActive specialist: "+specialist_prompt+knowledge_context+module_context+agent_note_context+("\nRelevant memory:\n"+mem if mem else "")},
+      {"role":"system","content":SYSTEM+"\nActive specialist: "+specialist_prompt+knowledge_context+internal_context+module_context+agent_note_context+("\nRelevant memory:\n"+mem if mem else "")},
       {"role":"user","content":x.message}])
     if x.remember:
         c.execute("INSERT INTO memory(created,kind,content) VALUES(?,?,?)",

@@ -1,7 +1,7 @@
-"""Virtual OMNIA profile registry, currently 318,000 entries.
+"""Virtual OMNIA profile registry, currently generated from the live specialist catalog (100 capability profiles per specialist).
 
-The registry composes the 3,180 specialist role profiles with 100
-capability templates. Profiles are generated on demand; they are not 318,000
+The registry composes the registered specialist role profiles with 100
+capability templates. Profiles are generated on demand; they are not independent
 independent models or always-running agents.
 """
 from typing import Iterator, Optional

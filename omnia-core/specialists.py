@@ -27,6 +27,7 @@ from specialists_expansion_v5 import EXTRA_SPECIALISTS_V5
 from specialists_expansion_v6 import EXTRA_SPECIALISTS_V6
 from specialists_expansion_v7 import EXTRA_SPECIALISTS_V7
 from specialists_expansion_v8 import EXTRA_SPECIALISTS_V8
+from specialists_expansion_v9 import EXTRA_SPECIALISTS_V9
 SPECIALISTS.extend(EXTRA_SPECIALISTS)
 SPECIALISTS.extend(NEW_SPECIALISTS)
 SPECIALISTS.extend(KNOWLEDGE_SPECIALISTS)
@@ -36,5 +37,6 @@ SPECIALISTS.extend(EXTRA_SPECIALISTS_V5)
 SPECIALISTS.extend(EXTRA_SPECIALISTS_V6)
 SPECIALISTS.extend(EXTRA_SPECIALISTS_V7)
 SPECIALISTS.extend(EXTRA_SPECIALISTS_V8)
-assert len(SPECIALISTS) == 3780
-assert len({item["id"] for item in SPECIALISTS}) == 3780
+SPECIALISTS.extend(EXTRA_SPECIALISTS_V9)
+assert len(SPECIALISTS) == 3980
+assert len({item["id"] for item in SPECIALISTS}) == 3980
