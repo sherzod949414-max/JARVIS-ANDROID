@@ -104,142 +104,96 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         buildUi()
         checkServerStatus()
-        addMessage("OMNIA", "Salom! Men OMNIA — shaxsiy AI yordamchingizman. Istalgan mavzuda savol yozing yoki mikrofon orqali ayting. Savolingizga qarab kerakli mutaxassis yo‘nalishini avtomatik tanlayman.", false)
+        addMessage("OMNIA", "Salom! Men OMNIA. Mikrofon tugmasini bosing va istalgan mavzuda savolingizni ayting. Men kerakli mutaxassis yo‘nalishini o‘zim tanlab, javobni ovoz chiqarib beraman.", false)
         handleWakeCommand(intent)
     }
 
     private fun buildUi() {
+        // Detached legacy input: internal phone actions remain compatible, but no text field is displayed.
+        input = EditText(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(8))
-            setBackgroundColor(navy)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = OmniaSpaceDrawable()
         }
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(8), dp(14), dp(8))
-            background = roundedPanel(Color.rgb(12, 22, 43), Color.rgb(45, 80, 135), 24)
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(12), dp(12), dp(14))
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val title = TextView(this).apply {
-            text = "∞  OMNIA"
-            textSize = 27f
-            letterSpacing = 0.06f
-            setTextColor(Color.rgb(238, 246, 255))
+            text = "∞"
+            textSize = 48f
+            letterSpacing = 0.07f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(235, 247, 255))
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
         status = TextView(this).apply {
-            text = "YO‘NALISHNI AVTOMATIK ANIQLAYDI"
-            textSize = 10f
+            text = "●  OVOZLI YORDAMCHI • TAYYOR"
+            textSize = 11f
+            gravity = Gravity.CENTER
             letterSpacing = 0.04f
             setTextColor(cyan)
-            setPadding(0, dp(2), 0, 0)
+            setPadding(0, dp(4), 0, 0)
         }
-        brand.addView(title)
-        brand.addView(status)
-        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        val settings = TextView(this).apply {
-            text = "⚙"
-            textSize = 23f
+        header.addView(title)
+        val brand = TextView(this).apply {
+            text = "OMNIA"
+            textSize = 29f
             gravity = Gravity.CENTER
-            setTextColor(cyan)
-            setOnClickListener { configureApi() }
-            contentDescription = "Server sozlamalari"
+            letterSpacing = 0.09f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(Color.rgb(238, 246, 255))
         }
-        header.addView(settings, LinearLayout.LayoutParams(dp(42), dp(48)))
-        root.addView(header, LinearLayout.LayoutParams(-1, dp(70)).apply { bottomMargin = dp(10) })
+        header.addView(brand)
+        status.text = "SIZNING SHAXSIY AI YORDAMCHINGIZ"
+        header.addView(status)
+        root.addView(header, LinearLayout.LayoutParams(-1, dp(126)).apply { bottomMargin = dp(5) })
 
-        val scroll = ScrollView(this).apply { clipToPadding = false }
-        val content = LinearLayout(this).apply {
+        val feedScroll = ScrollView(this).apply { clipToPadding = false }
+        feed = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(2), dp(4), dp(2), dp(12))
+            gravity = Gravity.BOTTOM
+            setPadding(dp(2), dp(4), dp(2), dp(10))
         }
+        feedScroll.addView(feed)
+        root.addView(feedScroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val hero = LinearLayout(this).apply {
+        val voicePanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = roundedPanel(Color.rgb(8, 20, 48), Color.rgb(0, 145, 220), 26)
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
         val orb = OmniaOrbView(this).apply {
             setOnClickListener { listen() }
-            contentDescription = "Ovozli savol berish"
+            contentDescription = "OMNIA ga ovoz bilan savol berish"
         }
-        hero.addView(orb, LinearLayout.LayoutParams(-1, dp(154)))
-        val heroText = TextView(this).apply {
-            text = "ISTALGAN MAVZUDA SAVOL BERING"
-            textSize = 12f
-            letterSpacing = 0.06f
+        voicePanel.addView(orb, LinearLayout.LayoutParams(-1, dp(225)))
+        val prompt = TextView(this).apply {
+            text = "Gapiring..."
+            textSize = 13f
+            letterSpacing = 0.05f
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(190, 225, 255))
-            setPadding(0, dp(6), 0, dp(2))
+            setTextColor(Color.rgb(190, 230, 255))
+            setPadding(0, dp(5), 0, dp(4))
         }
-        hero.addView(heroText)
-        val subText = TextView(this).apply {
-            text = "OMNIA savolingizni tushunadi va kerakli mutaxassis yo‘nalishini o‘zi tanlaydi."
+        voicePanel.addView(prompt)
+        val hint = TextView(this).apply {
+            text = "Yoki ovozli tugmani bosing"
             textSize = 11f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(170, 195, 225))
+            setTextColor(Color.rgb(165, 194, 225))
         }
-        hero.addView(subText)
-        content.addView(hero, LinearLayout.LayoutParams(-1, dp(220)).apply { bottomMargin = dp(12) })
-
-        feed = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, dp(8))
-        }
-        content.addView(feed)
-        scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-
-        val composer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(7), dp(5), dp(7), dp(5))
-            background = roundedPanel(Color.rgb(12, 23, 48), Color.rgb(0, 132, 196), 22)
-        }
-        val mic = TextView(this).apply {
-            text = "🎙"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = roundedPanel(Color.rgb(0, 55, 110), Color.rgb(0, 205, 255), 20)
-            setOnClickListener { listen() }
-            contentDescription = "Ovoz bilan savol berish"
-        }
-        composer.addView(mic, LinearLayout.LayoutParams(dp(48), dp(46)))
-        input = EditText(this).apply {
-            hint = "Savolingizni yozing…"
-            setHintTextColor(Color.rgb(150, 170, 205))
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            minLines = 1
-            maxLines = 3
-            maxHeight = dp(82)
-            gravity = Gravity.CENTER_VERTICAL
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            setPadding(dp(12), dp(8), dp(8), dp(8))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.TRANSPARENT)
-                cornerRadius = dp(16).toFloat()
-            }
-        }
-        composer.addView(input, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val send = Button(this).apply {
-            text = "➤"
-            textSize = 19f
-            isAllCaps = false
-            setTextColor(Color.WHITE)
-            background = roundedPanel(Color.rgb(0, 125, 235), Color.rgb(0, 210, 255), 20)
-            setOnClickListener { sendMessage() }
-        }
-        composer.addView(send, LinearLayout.LayoutParams(dp(52), dp(46)))
-        root.addView(composer)
+        voicePanel.addView(hint)
+        root.addView(voicePanel, LinearLayout.LayoutParams(-1, dp(300)).apply { topMargin = dp(2) })
 
         rootLayout = root
         headerLayout = header
-        lightTheme = prefs.getBoolean("light_theme", false)
+        lightTheme = false
         applyTheme()
         setContentView(root)
     }
@@ -299,13 +253,9 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         rootLayout.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
             if (lightTheme) intArrayOf(Color.rgb(248, 250, 253), backgroundColor)
-            else intArrayOf(Color.rgb(7, 13, 27), Color.rgb(16, 29, 49))
+            else intArrayOf(Color.rgb(4, 7, 20), Color.rgb(5, 10, 29))
         )
-        headerLayout.background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(headerColor)
-            cornerRadius = dp(26).toFloat()
-            setStroke(dp(1), if (lightTheme) Color.rgb(205, 218, 231) else Color.rgb(45, 75, 100))
-        }
+        headerLayout.background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         fun recolor(view: View) {
             when (view) {
                 is Button -> {
@@ -1038,9 +988,8 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private fun handleWakeCommand(intent: Intent?) {
         val command = intent?.getStringExtra(OmniaWakeService.EXTRA_COMMAND)?.trim().orEmpty()
         if (command.isNotBlank()) {
-            input.setText(command)
-            addMessage("OMNIA • FON OVOZI", "Uyg‘otish so‘zidan keyingi buyruq aniqlandi. Yuborish uchun tekshiring.", false)
-            sendMessage()
+            addMessage("SIZ • OVOZ", command, true)
+            askCore(command)
             intent?.removeExtra(OmniaWakeService.EXTRA_COMMAND)
         }
     }
@@ -1064,7 +1013,11 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 71 && resultCode == RESULT_OK) {
             val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (!spoken.isNullOrBlank()) { input.setText(spoken); sendMessage() }
+            if (!spoken.isNullOrBlank()) {
+                addMessage("SIZ • OVOZ", spoken, true)
+                prefs.edit().putString("last_prompt", spoken).apply()
+                if (!handlePhoneIntent(spoken)) askCore(spoken)
+            }
         }
     }
 
@@ -1169,44 +1122,115 @@ private object AlertDialogBuilder {
 
 /** Lightweight custom-drawn orb; no network calls or continuous animation loops. */
 private class OmniaOrbView(context: Context) : View(context) {
-    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1.5f
-        color = Color.argb(150, 88, 220, 245)
-    }
-    private val core = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(190, 235, 248)
-        textAlign = Paint.Align.CENTER
-        textSize = 11f * resources.displayMetrics.density
-        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
-    }
     private val density = resources.displayMetrics.density
-
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private fun d(v: Float) = v * density
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val cx = width / 2f
-        val cy = height * 0.47f
-        val radius = minOf(width * 0.20f, height * 0.40f)
-        glow.shader = RadialGradient(cx, cy, radius * 1.7f,
-            intArrayOf(Color.argb(90, 25, 177, 226), Color.argb(0, 10, 16, 31)),
-            null, Shader.TileMode.CLAMP)
-        canvas.drawCircle(cx, cy, radius * 1.7f, glow)
-        core.shader = RadialGradient(cx - radius * .25f, cy - radius * .30f, radius * 1.25f,
-            intArrayOf(Color.rgb(153, 248, 255), Color.rgb(38, 153, 204), Color.rgb(10, 35, 74)),
-            floatArrayOf(0f, .42f, 1f), Shader.TileMode.CLAMP)
-        canvas.drawCircle(cx, cy, radius, core)
-        core.shader = null
-        canvas.drawCircle(cx, cy, radius * 1.22f, ring)
-        ring.strokeWidth = 1f
-        ring.color = Color.argb(90, 100, 225, 245)
-        canvas.drawCircle(cx, cy, radius * 1.43f, ring)
-        ring.color = Color.argb(150, 88, 220, 245)
-        canvas.drawArc(RectF(cx - radius * 1.55f, cy - radius * 1.55f,
-            cx + radius * 1.55f, cy + radius * 1.55f), 205f, 125f, false, ring)
-        canvas.drawArc(RectF(cx - radius * 1.55f, cy - radius * 1.55f,
-            cx + radius * 1.55f, cy + radius * 1.55f), 25f, 105f, false, ring)
-        canvas.drawText("O M N I A", cx, height - 5f * density, label)
+        val cy = height * .48f
+        val r = minOf(d(76f), height * .39f, width * .27f)
+        paint.style = Paint.Style.FILL
+        paint.shader = RadialGradient(cx, cy, r * 2f,
+            intArrayOf(Color.argb(110,0,190,255),Color.argb(38,28,62,255),Color.TRANSPARENT),
+            null,Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx,cy,r*2f,paint)
+        paint.shader = null
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = d(3f)
+        paint.color = Color.rgb(0,218,255)
+        canvas.drawCircle(cx,cy,r*1.18f,paint)
+        paint.strokeWidth = d(1.5f)
+        paint.color = Color.argb(210,105,90,255)
+        canvas.drawCircle(cx,cy,r*1.34f,paint)
+        paint.strokeWidth = d(4f)
+        paint.color = Color.rgb(25,115,255)
+        canvas.drawArc(RectF(cx-r*1.42f,cy-r*1.42f,cx+r*1.42f,cy+r*1.42f),205f,105f,false,paint)
+        paint.color = Color.rgb(180,40,255)
+        canvas.drawArc(RectF(cx-r*1.42f,cy-r*1.42f,cx+r*1.42f,cy+r*1.42f),25f,90f,false,paint)
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeWidth = d(4f)
+        val heights = floatArrayOf(.22f,.36f,.55f,.78f,.98f,.72f,.48f,.30f)
+        for (i in heights.indices) {
+            val hh = d(48f) * heights[i]
+            val xl = cx-r*1.55f-d(i*11f)
+            val xr = cx+r*1.55f+d(i*11f)
+            paint.color = Color.rgb(0,(170+i*8).coerceAtMost(245),255)
+            canvas.drawLine(xl,cy-hh,xl,cy+hh,paint)
+            paint.color = Color.rgb((125+i*10).coerceAtMost(220),55,255)
+            canvas.drawLine(xr,cy-hh,xr,cy+hh,paint)
+        }
+        paint.style = Paint.Style.FILL
+        paint.shader = RadialGradient(cx-d(8f),cy-d(16f),r,
+            intArrayOf(Color.WHITE,Color.rgb(190,235,255),Color.rgb(65,145,255)),
+            null,Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(RectF(cx-d(11f),cy-d(39f),cx+d(11f),cy+d(9f)),d(12f),d(12f),paint)
+        paint.shader = null
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = d(5f)
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.color = Color.WHITE
+        canvas.drawArc(RectF(cx-d(25f),cy-d(25f),cx+d(25f),cy+d(25f)),0f,180f,false,paint)
+        canvas.drawLine(cx,cy+d(25f),cx,cy+d(43f),paint)
+        canvas.drawLine(cx-d(14f),cy+d(43f),cx+d(14f),cy+d(43f),paint)
     }
+}
+
+private class OmniaSpaceDrawable : android.graphics.drawable.Drawable() {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val stars = arrayOf(
+        .06f to .10f,.18f to .22f,.31f to .08f,.77f to .12f,.91f to .20f,
+        .12f to .39f,.84f to .35f,.95f to .48f,.23f to .56f,.68f to .52f,
+        .43f to .30f,.56f to .17f,.04f to .70f,.94f to .75f
+    )
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        val w = b.width().toFloat()
+        val h = b.height().toFloat()
+        if (w <= 0f || h <= 0f) return
+        p.style = Paint.Style.FILL
+        p.shader = android.graphics.LinearGradient(0f,0f,w,h,
+            intArrayOf(Color.rgb(2,5,17),Color.rgb(5,12,34),Color.rgb(13,5,35)),
+            null,Shader.TileMode.CLAMP)
+        canvas.drawRect(b,p)
+        p.shader = null
+        p.shader = RadialGradient(w*.52f,h*.52f,w*.72f,
+            intArrayOf(Color.argb(75,0,85,220),Color.argb(22,42,35,170),Color.TRANSPARENT),
+            null,Shader.TileMode.CLAMP)
+        canvas.drawRect(b,p)
+        p.shader = null
+        for ((x,y) in stars) {
+            p.color = Color.argb(190,75,170,255)
+            canvas.drawCircle(w*x,h*y,2f,p)
+            p.color = Color.argb(55,0,155,255)
+            canvas.drawCircle(w*x,h*y,7f,p)
+        }
+        val earth = RectF(-w*.48f,h*.47f,w*1.48f,h*1.72f)
+        p.shader = RadialGradient(w*.5f,h*.68f,w*.94f,
+            intArrayOf(Color.rgb(8,62,132),Color.rgb(5,24,70),Color.rgb(2,7,24)),
+            floatArrayOf(0f,.55f,1f),Shader.TileMode.CLAMP)
+        canvas.drawOval(earth,p)
+        p.shader = null
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 3.2f
+        p.color = Color.argb(210,0,185,255)
+        canvas.drawArc(earth,185f,170f,false,p)
+        p.strokeWidth = 10f
+        p.color = Color.argb(35,0,150,255)
+        canvas.drawArc(earth,185f,170f,false,p)
+        p.strokeWidth = 1.3f
+        p.color = Color.argb(85,75,145,255)
+        canvas.drawArc(RectF(-w*.32f,h*.56f,w*1.32f,h*1.56f),195f,150f,false,p)
+        p.style = Paint.Style.FILL
+        p.shader = RadialGradient(w*.12f,h*.58f,w*.40f,
+            intArrayOf(Color.argb(65,0,130,255),Color.TRANSPARENT),null,Shader.TileMode.CLAMP)
+        canvas.drawRect(b,p)
+        p.shader = RadialGradient(w*.88f,h*.60f,w*.38f,
+            intArrayOf(Color.argb(55,145,35,255),Color.TRANSPARENT),null,Shader.TileMode.CLAMP)
+        canvas.drawRect(b,p)
+        p.shader = null
+    }
+    override fun setAlpha(alpha: Int) { p.alpha = alpha }
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { p.colorFilter = colorFilter }
+    override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
 }
