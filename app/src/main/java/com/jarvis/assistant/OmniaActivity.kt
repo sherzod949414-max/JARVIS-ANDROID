@@ -111,135 +111,181 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setPadding(dp(14), dp(10), dp(14), dp(8))
             setBackgroundColor(navy)
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(17, 29, 49))
-                cornerRadius = dp(26).toFloat()
-                setStroke(dp(1), Color.rgb(45, 75, 100))
-            }
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = roundedPanel(Color.rgb(12, 22, 43), Color.rgb(45, 80, 135), 24)
         }
-        val brand = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val title = TextView(this).apply {
-            text = "OMNIA"
-            textSize = 29f
-            letterSpacing = 0.08f
-            setTextColor(cyan)
+            text = "∞  OMNIA"
+            textSize = 27f
+            letterSpacing = 0.06f
+            setTextColor(Color.rgb(238, 246, 255))
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
         status = TextView(this).apply {
             text = "SERVER TEKSHIRILMOQDA…"
             textSize = 10f
-            letterSpacing = 0.04f
-            setTextColor(Color.LTGRAY)
-            setPadding(0, dp(4), 0, 0)
+            letterSpacing = 0.06f
+            setTextColor(cyan)
+            setPadding(0, dp(2), 0, 0)
         }
         brand.addView(title)
         brand.addView(status)
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(OmniaOrbView(this), LinearLayout.LayoutParams(dp(82), dp(82)))
-        root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
+        val settings = TextView(this).apply {
+            text = "⚙"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(cyan)
+            setOnClickListener { configureApi() }
+        }
+        header.addView(settings, LinearLayout.LayoutParams(dp(42), dp(48)))
+        root.addView(header, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(10) })
 
-        val welcome = TextView(this).apply {
-            text = "YAXSHI KUN. NIMA QILAMIZ?"
-            textSize = 12f
+        val scroll = ScrollView(this).apply { clipToPadding = false }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(12))
+        }
+
+        val countCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            background = roundedPanel(Color.rgb(17, 31, 65), Color.rgb(35, 115, 190), 22)
+        }
+        val countText = TextView(this).apply {
+            text = "●  3 980\nMUTAXASSISLAR"
+            textSize = 17f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+        countCard.addView(countText, LinearLayout.LayoutParams(0, dp(58), 1f))
+        val premium = TextView(this).apply {
+            text = "✦  OMNIA AI\nSHAXSIY YORDAMCHI"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(255, 211, 105))
+            setPadding(dp(10), 0, 0, 0)
+        }
+        countCard.addView(premium, LinearLayout.LayoutParams(0, dp(58), 1f))
+        content.addView(countCard, LinearLayout.LayoutParams(-1, dp(82)).apply { bottomMargin = dp(12) })
+
+        val voicePanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(12), dp(12), dp(10))
+            background = roundedPanel(Color.rgb(8, 20, 48), Color.rgb(0, 145, 220), 26)
+        }
+        val mic = TextView(this).apply {
+            text = "🎙"
+            textSize = 48f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.rgb(12, 37, 91))
+                setStroke(dp(3), Color.rgb(0, 205, 255))
+            }
+            elevation = dp(8).toFloat()
+            setOnClickListener { listen() }
+        }
+        voicePanel.addView(mic, LinearLayout.LayoutParams(dp(116), dp(116)))
+        val speak = TextView(this).apply {
+            text = "GAPIRING  •  YOKI MATN KIRITING"
+            textSize = 11f
+            letterSpacing = 0.08f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(190, 225, 255))
+            setPadding(0, dp(8), 0, 0)
+        }
+        voicePanel.addView(speak)
+        content.addView(voicePanel, LinearLayout.LayoutParams(-1, dp(176)).apply { bottomMargin = dp(14) })
+
+        val section = TextView(this).apply {
+            text = "SIZ UCHUN IMKONIYATLAR"
+            textSize = 11f
             letterSpacing = 0.12f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(cyan)
-            setPadding(dp(4), 0, 0, dp(10))
+            setPadding(dp(4), dp(2), 0, dp(8))
         }
-        root.addView(welcome)
+        content.addView(section)
 
-        fun actionRow(first: Pair<String, () -> Unit>, second: Pair<String, () -> Unit>) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            actionButton(row, first.first, first.second)
-            actionButton(row, second.first, second.second)
-            root.addView(row, LinearLayout.LayoutParams(-1, dp(62)).apply {
-                bottomMargin = dp(9)
-            })
+        fun categoryRow(a: Pair<String, () -> Unit>, b: Pair<String, () -> Unit>) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            categoryButton(row, a.first, a.second, Color.rgb(48, 28, 102))
+            categoryButton(row, b.first, b.second, Color.rgb(7, 67, 87))
+            content.addView(row, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(8) })
         }
-        actionRow("🎙  Ovozli buyruq" to ::listen, "◉  Fon tinglashi" to ::toggleWakeWord)
-        actionRow("✦  Reja tuzish" to { createPlanFromInput() }, "⇄  Jamoa vazifasi" to { executeTeamTask() })
-        actionRow("⌕  Xotira" to { openMemory() }, "⌕  Internet qidiruvi" to ::webSearch)
-        actionRow("◎  Agent tanlash" to ::chooseAgent, "▦  3 980 mutaxassis" to ::openSpecialists)
-        actionRow("◇  Eko tizim" to ::openEcosystem, "✧  Ochiq bilim" to ::importOpenKnowledge)
-        actionRow("◈  Ko‘p model tahlili" to ::openMultiModel, "⚙  Sozlamalar" to ::configureApi)
+        categoryRow("📚\nBilim va ta’lim" to { chooseAgent() }, "💼\nBiznes va marketing" to { chooseAgent() })
+        categoryRow("💰\nMoliya va iqtisod" to { chooseAgent() }, "❤️\nSalomatlik" to { chooseAgent() })
+        categoryRow("⚖\nHuquq" to { chooseAgent() }, "⚛\nFan va muhandislik" to { chooseAgent() })
+        categoryRow("🎨\nIjod va yordam" to { openEcosystem() }, "▦\nBarcha mutaxassislar" to { openSpecialists() })
 
-        val themeButton = TextView(this).apply {
-            text = if (prefs.getBoolean("light_theme", false)) "☾  QORONG‘I MAVZU" else "☼  YORUG‘ MAVZU"
-            textSize = 10f
-            letterSpacing = 0.08f
-            gravity = Gravity.CENTER
+        val utilities = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actionButton(utilities, "⌕ Qidiruv", ::webSearch)
+        actionButton(utilities, "◉ Xotira", ::openMemory)
+        actionButton(utilities, "☼ Fon", ::toggleTheme)
+        actionButton(utilities, "◎ Reja", ::createPlanFromInput)
+        content.addView(utilities, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(10) })
+
+        val feedTitle = TextView(this).apply {
+            text = "SUHBAT"
+            textSize = 11f
+            letterSpacing = 0.12f
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(cyan)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            setOnClickListener { toggleTheme(); this.text =
-                if (lightTheme) "☾  QORONG‘I MAVZU" else "☼  YORUG‘ MAVZU" }
+            setPadding(dp(4), dp(6), 0, dp(6))
         }
-        root.addView(themeButton, LinearLayout.LayoutParams(-1, dp(34)).apply {
-            bottomMargin = dp(8)
-        })
-
-        val scroll = ScrollView(this).apply { setFillViewport(true); clipToPadding = false }
+        content.addView(feedTitle)
         feed = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(4), 0, dp(12))
+            setPadding(0, 0, 0, dp(8))
         }
-        scroll.addView(feed)
+        content.addView(feed)
+        scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val composer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(5), dp(6), dp(5))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(17, 29, 49))
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.rgb(45, 75, 100))
-            }
+            setPadding(dp(7), dp(5), dp(7), dp(5))
+            background = roundedPanel(Color.rgb(12, 23, 48), Color.rgb(0, 132, 196), 22)
         }
         input = EditText(this).apply {
-            hint = "OMNIA ga yozing…"
-            setHintTextColor(Color.GRAY)
-            setTextColor(white)
-            textSize = 15f
-            setSingleLine(false)
+            hint = "Savolingizni yozing…"
+            setHintTextColor(Color.rgb(150, 170, 205))
+            setTextColor(Color.WHITE)
+            textSize = 14f
             minLines = 1
-            maxLines = 3
-            maxHeight = dp(76)
+            maxLines = 2
+            maxHeight = dp(64)
             gravity = Gravity.CENTER_VERTICAL
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(dp(12), dp(8), dp(8), dp(8))
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
                 cornerRadius = dp(16).toFloat()
             }
         }
-        composer.addView(input, LinearLayout.LayoutParams(0, dp(50), 1f))
+        composer.addView(input, LinearLayout.LayoutParams(0, dp(48), 1f))
         val send = Button(this).apply {
-            text = "YUBOR"
-            textSize = 11f
+            text = "➤"
+            textSize = 19f
             isAllCaps = false
-            minHeight = dp(44)
-            setPadding(dp(14), 0, dp(14), 0)
-            setTextColor(navy)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(cyan)
-                cornerRadius = dp(16).toFloat()
-            }
+            setTextColor(Color.WHITE)
+            background = roundedPanel(Color.rgb(0, 125, 235), Color.rgb(0, 210, 255), 20)
             setOnClickListener { sendMessage() }
         }
-        composer.addView(send, LinearLayout.LayoutParams(-2, dp(46)))
+        composer.addView(send, LinearLayout.LayoutParams(dp(52), dp(46)))
         root.addView(composer)
 
         rootLayout = root
@@ -247,6 +293,43 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         lightTheme = prefs.getBoolean("light_theme", false)
         applyTheme()
         setContentView(root)
+    }
+
+    private fun roundedPanel(fill: Int, stroke: Int, radius: Int): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = dp(radius).toFloat()
+            setStroke(dp(1), stroke)
+        }
+
+    private fun categoryButton(parent: LinearLayout, label: String, action: () -> Unit, fill: Int) {
+        val card = TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = roundedPanel(fill, Color.rgb(65, 110, 190), 18)
+            setOnClickListener { action() }
+        }
+        parent.addView(card, LinearLayout.LayoutParams(0, -1, 1f).apply {
+            setMargins(dp(4), 0, dp(4), 0)
+        })
+    }
+
+    private fun actionButton(parent: LinearLayout, label: String, action: () -> Unit) {
+        val b = TextView(this).apply {
+            text = label
+            textSize = 10f
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(cyan)
+            background = roundedPanel(Color.rgb(17, 32, 57), Color.rgb(40, 86, 130), 16)
+            setOnClickListener { action() }
+        }
+        parent.addView(b, LinearLayout.LayoutParams(0, -1, 1f).apply {
+            setMargins(dp(3), 0, dp(3), 0)
+        })
     }
 
     private fun toggleTheme() {
