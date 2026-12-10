@@ -104,142 +104,101 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         buildUi()
         checkServerStatus()
-        addMessage("OMNIA", "Salom! Men OMNIA — shaxsiy AI yordamchingizman. Istalgan mavzuda savol yozing yoki mikrofon orqali ayting. Savolingizga qarab kerakli mutaxassis yo‘nalishini avtomatik tanlayman.", false)
+        addMessage("OMNIA", "Salom! Men OMNIA. Mikrofon tugmasini bosing va istalgan mavzuda savolingizni ayting. Men kerakli mutaxassis yo‘nalishini o‘zim tanlab, javobni ovoz chiqarib beraman.", false)
         handleWakeCommand(intent)
     }
 
     private fun buildUi() {
+        // Detached legacy input: internal phone actions remain compatible, but no text field is displayed.
+        input = EditText(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(8))
-            setBackgroundColor(navy)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(4, 9, 24), Color.rgb(10, 19, 43), Color.rgb(15, 8, 39))
+            )
         }
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(8), dp(14), dp(8))
-            background = roundedPanel(Color.rgb(12, 22, 43), Color.rgb(45, 80, 135), 24)
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(12), dp(12), dp(14))
+            background = roundedPanel(Color.rgb(10, 21, 46), Color.rgb(34, 91, 157), 24)
         }
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val title = TextView(this).apply {
             text = "∞  OMNIA"
-            textSize = 27f
-            letterSpacing = 0.06f
-            setTextColor(Color.rgb(238, 246, 255))
+            textSize = 30f
+            letterSpacing = 0.07f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(235, 247, 255))
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
         status = TextView(this).apply {
-            text = "YO‘NALISHNI AVTOMATIK ANIQLAYDI"
-            textSize = 10f
+            text = "●  OVOZLI YORDAMCHI • TAYYOR"
+            textSize = 11f
+            gravity = Gravity.CENTER
             letterSpacing = 0.04f
             setTextColor(cyan)
-            setPadding(0, dp(2), 0, 0)
+            setPadding(0, dp(4), 0, 0)
         }
-        brand.addView(title)
-        brand.addView(status)
-        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        val settings = TextView(this).apply {
-            text = "⚙"
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(cyan)
-            setOnClickListener { configureApi() }
-            contentDescription = "Server sozlamalari"
-        }
-        header.addView(settings, LinearLayout.LayoutParams(dp(42), dp(48)))
-        root.addView(header, LinearLayout.LayoutParams(-1, dp(70)).apply { bottomMargin = dp(10) })
+        header.addView(title)
+        header.addView(status)
+        root.addView(header, LinearLayout.LayoutParams(-1, dp(88)).apply { bottomMargin = dp(12) })
 
-        val scroll = ScrollView(this).apply { clipToPadding = false }
-        val content = LinearLayout(this).apply {
+        val feedScroll = ScrollView(this).apply { clipToPadding = false }
+        feed = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(2), dp(4), dp(2), dp(12))
+            gravity = Gravity.BOTTOM
+            setPadding(dp(2), dp(4), dp(2), dp(10))
         }
+        feedScroll.addView(feed)
+        root.addView(feedScroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val hero = LinearLayout(this).apply {
+        val voicePanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = roundedPanel(Color.rgb(8, 20, 48), Color.rgb(0, 145, 220), 26)
+            background = roundedPanel(Color.rgb(8, 20, 48), Color.rgb(0, 155, 225), 28)
         }
         val orb = OmniaOrbView(this).apply {
             setOnClickListener { listen() }
-            contentDescription = "Ovozli savol berish"
+            contentDescription = "OMNIA ga ovoz bilan savol berish"
         }
-        hero.addView(orb, LinearLayout.LayoutParams(-1, dp(154)))
-        val heroText = TextView(this).apply {
-            text = "ISTALGAN MAVZUDA SAVOL BERING"
-            textSize = 12f
-            letterSpacing = 0.06f
+        voicePanel.addView(orb, LinearLayout.LayoutParams(-1, dp(170)))
+        val prompt = TextView(this).apply {
+            text = "GAPIRING — OMNIA TINGLAYDI"
+            textSize = 13f
+            letterSpacing = 0.05f
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(190, 225, 255))
-            setPadding(0, dp(6), 0, dp(2))
+            setTextColor(Color.rgb(190, 230, 255))
+            setPadding(0, dp(5), 0, dp(4))
         }
-        hero.addView(heroText)
-        val subText = TextView(this).apply {
-            text = "OMNIA savolingizni tushunadi va kerakli mutaxassis yo‘nalishini o‘zi tanlaydi."
+        voicePanel.addView(prompt)
+        val hint = TextView(this).apply {
+            text = "Istalgan mavzuda savol bering. OMNIA yo‘nalishni o‘zi aniqlab, javobni ovoz chiqarib aytadi."
             textSize = 11f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(170, 195, 225))
+            setTextColor(Color.rgb(165, 194, 225))
         }
-        hero.addView(subText)
-        content.addView(hero, LinearLayout.LayoutParams(-1, dp(220)).apply { bottomMargin = dp(12) })
+        voicePanel.addView(hint)
+        root.addView(voicePanel, LinearLayout.LayoutParams(-1, dp(245)).apply { topMargin = dp(10) })
 
-        feed = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, dp(8))
-        }
-        content.addView(feed)
-        scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-
-        val composer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(7), dp(5), dp(7), dp(5))
-            background = roundedPanel(Color.rgb(12, 23, 48), Color.rgb(0, 132, 196), 22)
-        }
-        val mic = TextView(this).apply {
-            text = "🎙"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = roundedPanel(Color.rgb(0, 55, 110), Color.rgb(0, 205, 255), 20)
-            setOnClickListener { listen() }
-            contentDescription = "Ovoz bilan savol berish"
-        }
-        composer.addView(mic, LinearLayout.LayoutParams(dp(48), dp(46)))
-        input = EditText(this).apply {
-            hint = "Savolingizni yozing…"
-            setHintTextColor(Color.rgb(150, 170, 205))
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            minLines = 1
-            maxLines = 3
-            maxHeight = dp(82)
-            gravity = Gravity.CENTER_VERTICAL
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            setPadding(dp(12), dp(8), dp(8), dp(8))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.TRANSPARENT)
-                cornerRadius = dp(16).toFloat()
-            }
-        }
-        composer.addView(input, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val send = Button(this).apply {
-            text = "➤"
-            textSize = 19f
+        val micButton = Button(this).apply {
+            text = "🎙  SAVOL BERISH"
+            textSize = 16f
             isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            background = roundedPanel(Color.rgb(0, 125, 235), Color.rgb(0, 210, 255), 20)
-            setOnClickListener { sendMessage() }
+            background = roundedPanel(Color.rgb(0, 105, 210), Color.rgb(0, 220, 255), 24)
+            setOnClickListener { listen() }
+            contentDescription = "Ovozli savol berishni boshlash"
         }
-        composer.addView(send, LinearLayout.LayoutParams(dp(52), dp(46)))
-        root.addView(composer)
+        root.addView(micButton, LinearLayout.LayoutParams(-1, dp(62)).apply { topMargin = dp(12) })
 
         rootLayout = root
         headerLayout = header
-        lightTheme = prefs.getBoolean("light_theme", false)
+        lightTheme = false
         applyTheme()
         setContentView(root)
     }
@@ -1038,9 +997,8 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private fun handleWakeCommand(intent: Intent?) {
         val command = intent?.getStringExtra(OmniaWakeService.EXTRA_COMMAND)?.trim().orEmpty()
         if (command.isNotBlank()) {
-            input.setText(command)
-            addMessage("OMNIA • FON OVOZI", "Uyg‘otish so‘zidan keyingi buyruq aniqlandi. Yuborish uchun tekshiring.", false)
-            sendMessage()
+            addMessage("SIZ • OVOZ", command, true)
+            askCore(command)
             intent?.removeExtra(OmniaWakeService.EXTRA_COMMAND)
         }
     }
@@ -1064,7 +1022,11 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 71 && resultCode == RESULT_OK) {
             val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (!spoken.isNullOrBlank()) { input.setText(spoken); sendMessage() }
+            if (!spoken.isNullOrBlank()) {
+                addMessage("SIZ • OVOZ", spoken, true)
+                prefs.edit().putString("last_prompt", spoken).apply()
+                if (!handlePhoneIntent(spoken)) askCore(spoken)
+            }
         }
     }
 
