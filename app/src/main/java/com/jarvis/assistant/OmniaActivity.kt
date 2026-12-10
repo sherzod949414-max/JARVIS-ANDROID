@@ -111,85 +111,137 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             setBackgroundColor(navy)
         }
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(6))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(14, 25, 44))
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.rgb(48, 91, 116))
+                setColor(Color.rgb(17, 29, 49))
+                cornerRadius = dp(26).toFloat()
+                setStroke(dp(1), Color.rgb(45, 75, 100))
             }
         }
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val title = TextView(this).apply {
-            text = "OMNIA  ◉"; textSize = 28f; setTextColor(cyan)
-            typeface = Typeface.DEFAULT_BOLD
+            text = "OMNIA"
+            textSize = 29f
+            letterSpacing = 0.08f
+            setTextColor(cyan)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
         status = TextView(this).apply {
-            text = "PERSONAL AI • ONLINE READY"; textSize = 11f; setTextColor(Color.LTGRAY)
+            text = "SERVER TEKSHIRILMOQDA…"
+            textSize = 10f
+            letterSpacing = 0.04f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, dp(4), 0, 0)
         }
-        header.addView(title)
-        header.addView(status)
-        header.addView(OmniaOrbView(this), LinearLayout.LayoutParams(-1, dp(76)))
-        root.addView(header, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(10)
+        brand.addView(title)
+        brand.addView(status)
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(OmniaOrbView(this), LinearLayout.LayoutParams(dp(82), dp(82)))
+        root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
+
+        val welcome = TextView(this).apply {
+            text = "YAXSHI KUN. NIMA QILAMIZ?"
+            textSize = 12f
+            letterSpacing = 0.12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(cyan)
+            setPadding(dp(4), 0, 0, dp(10))
+        }
+        root.addView(welcome)
+
+        fun actionRow(first: Pair<String, () -> Unit>, second: Pair<String, () -> Unit>) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            actionButton(row, first.first, first.second)
+            actionButton(row, second.first, second.second)
+            root.addView(row, LinearLayout.LayoutParams(-1, dp(62)).apply {
+                bottomMargin = dp(9)
+            })
+        }
+        actionRow("🎙  Ovozli buyruq" to ::listen, "◉  Fon tinglashi" to ::toggleWakeWord)
+        actionRow("✦  Reja tuzish" to { createPlanFromInput() }, "⇄  Jamoa vazifasi" to { executeTeamTask() })
+        actionRow("⌕  Xotira" to { openMemory() }, "⌕  Internet qidiruvi" to ::webSearch)
+        actionRow("◎  Agent tanlash" to ::chooseAgent, "▦  3 980 mutaxassis" to ::openSpecialists)
+        actionRow("◇  Eko tizim" to ::openEcosystem, "✧  Ochiq bilim" to ::importOpenKnowledge)
+        actionRow("◈  Ko‘p model tahlili" to ::openMultiModel, "⚙  Sozlamalar" to ::configureApi)
+
+        val themeButton = TextView(this).apply {
+            text = if (prefs.getBoolean("light_theme", false)) "☾  QORONG‘I MAVZU" else "☼  YORUG‘ MAVZU"
+            textSize = 10f
+            letterSpacing = 0.08f
+            gravity = Gravity.CENTER
+            setTextColor(cyan)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnClickListener { toggleTheme(); this.text =
+                if (lightTheme) "☾  QORONG‘I MAVZU" else "☼  YORUG‘ MAVZU" }
+        }
+        root.addView(themeButton, LinearLayout.LayoutParams(-1, dp(34)).apply {
+            bottomMargin = dp(8)
         })
 
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(4), 0, dp(6))
+        val scroll = ScrollView(this).apply { setFillViewport(true); clipToPadding = false }
+        feed = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(12))
         }
-        actionButton(actions, "OVOZ", ::listen)
-        actionButton(actions, "FON OVOZI", ::toggleWakeWord)
-        actionButton(actions, "REJA", { createPlanFromInput() })
-        actionButton(actions, "JAMOA ISHI", { executeTeamTask() })
-        actionButton(actions, "XOTIRA", { openMemory() })
-        root.addView(actions)
-
-        val actions2 = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(2), 0, dp(8))
-        }
-        actionButton(actions2, "QIDIRUV", ::webSearch)
-        actionButton(actions2, "AGENT TANLASH", ::chooseAgent)
-        actionButton(actions2, "SOZLAMA", ::configureApi)
-        actionButton(actions2, "FON", ::toggleTheme)
-        root.addView(actions2)
-        val agentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actionButton(agentRow, "3 980 MUTAXASSIS", ::openSpecialists)
-        actionButton(agentRow, "EKO TIZIM", ::openEcosystem)
-        actionButton(agentRow, "OCHIQ BILIM", ::importOpenKnowledge)
-        root.addView(agentRow)
-        val modelRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actionButton(modelRow, "KO‘P MODEL TAHLILI", ::openMultiModel)
-        root.addView(modelRow)
-
-        val scroll = ScrollView(this).apply { setFillViewport(true) }
-        feed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 8, 0, 8) }
         scroll.addView(feed)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val composer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(5), dp(6), dp(5))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(17, 29, 49))
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.rgb(45, 75, 100))
+            }
+        }
         input = EditText(this).apply {
-            hint = "OMNIA ga topshiriq bering…"; setHintTextColor(Color.GRAY)
-            setTextColor(white); textSize = 14f; setSingleLine(false)
-            minLines = 1; maxLines = 2
-            maxHeight = dp(56)
+            hint = "OMNIA ga yozing…"
+            setHintTextColor(Color.GRAY)
+            setTextColor(white)
+            textSize = 15f
+            setSingleLine(false)
+            minLines = 1
+            maxLines = 3
+            maxHeight = dp(76)
             gravity = Gravity.CENTER_VERTICAL
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            setPadding(dp(10), dp(7), dp(10), dp(7)); setBackgroundColor(panel)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = dp(16).toFloat()
+            }
         }
-        composer.addView(input, LinearLayout.LayoutParams(0, dp(48), 1f))
+        composer.addView(input, LinearLayout.LayoutParams(0, dp(50), 1f))
         val send = Button(this).apply {
-            text = "YUBOR"; textSize = 12f; minHeight = dp(44)
-            setPadding(dp(8), 0, dp(8), 0)
-            setTextColor(navy); setBackgroundColor(cyan)
+            text = "YUBOR"
+            textSize = 11f
+            isAllCaps = false
+            minHeight = dp(44)
+            setPadding(dp(14), 0, dp(14), 0)
+            setTextColor(navy)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(cyan)
+                cornerRadius = dp(16).toFloat()
+            }
             setOnClickListener { sendMessage() }
         }
-        composer.addView(send, LinearLayout.LayoutParams(-2, dp(48)))
+        composer.addView(send, LinearLayout.LayoutParams(-2, dp(46)))
         root.addView(composer)
+
         rootLayout = root
         headerLayout = header
         lightTheme = prefs.getBoolean("light_theme", false)
@@ -202,57 +254,89 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         prefs.edit().putBoolean("light_theme", lightTheme).apply()
         applyTheme()
         addMessage("OMNIA • DIZAYN",
-            if (lightTheme) "Yorug‘ fon yoqildi." else "Qorong‘i fon yoqildi.", false)
+            if (lightTheme) "Yorug‘ mavzu yoqildi." else "Qorong‘i mavzu yoqildi.", false)
     }
 
     private fun applyTheme() {
         if (!::rootLayout.isInitialized || !::headerLayout.isInitialized) return
-        val backgroundColor = if (lightTheme) Color.rgb(232, 240, 248) else navy
-        val headerColor = if (lightTheme) Color.rgb(210, 225, 239) else Color.rgb(14, 25, 44)
-        val cardColor = if (lightTheme) Color.rgb(250, 253, 255) else panel
-        val textColor = if (lightTheme) Color.rgb(22, 37, 55) else white
-        val accentColor = if (lightTheme) Color.rgb(0, 105, 145) else cyan
+        val backgroundColor = if (lightTheme) Color.rgb(239, 244, 250) else navy
+        val headerColor = if (lightTheme) Color.rgb(255, 255, 255) else Color.rgb(17, 29, 49)
+        val cardColor = if (lightTheme) Color.rgb(255, 255, 255) else Color.rgb(20, 34, 55)
+        val textColor = if (lightTheme) Color.rgb(25, 42, 62) else white
+        val accentColor = if (lightTheme) Color.rgb(0, 119, 145) else cyan
         rootLayout.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            if (lightTheme) intArrayOf(Color.rgb(244, 248, 252), backgroundColor)
-            else intArrayOf(Color.rgb(7, 13, 27), Color.rgb(18, 35, 57))
+            if (lightTheme) intArrayOf(Color.rgb(248, 250, 253), backgroundColor)
+            else intArrayOf(Color.rgb(7, 13, 27), Color.rgb(16, 29, 49))
         )
         headerLayout.background = android.graphics.drawable.GradientDrawable().apply {
             setColor(headerColor)
-            cornerRadius = dp(22).toFloat()
-            setStroke(dp(1), if (lightTheme) Color.rgb(110, 150, 180) else Color.rgb(48, 91, 116))
+            cornerRadius = dp(26).toFloat()
+            setStroke(dp(1), if (lightTheme) Color.rgb(205, 218, 231) else Color.rgb(45, 75, 100))
         }
-        input.setTextColor(textColor)
-        input.setHintTextColor(if (lightTheme) Color.DKGRAY else Color.GRAY)
-        feed.setBackgroundColor(backgroundColor)
+        fun recolor(view: View) {
+            when (view) {
+                is Button -> {
+                    val isSend = view.text.toString() == "YUBOR"
+                    view.setTextColor(if (isSend) navy else accentColor)
+                    view.background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(if (isSend) accentColor else cardColor)
+                        cornerRadius = dp(if (isSend) 16 else 18).toFloat()
+                        setStroke(dp(1), if (isSend) accentColor else
+                            if (lightTheme) Color.rgb(210, 222, 234) else Color.rgb(48, 77, 101))
+                    }
+                }
+                is EditText -> {
+                    view.setTextColor(textColor)
+                    view.setHintTextColor(if (lightTheme) Color.rgb(115, 130, 148) else Color.GRAY)
+                }
+                is TextView -> {
+                    if (view !== status) view.setTextColor(
+                        if (view.text.toString().contains("YAXSHI KUN")) accentColor
+                        else if (view.text.toString().contains("MAVZU")) accentColor
+                        else textColor
+                    )
+                    else view.setTextColor(if (lightTheme) Color.DKGRAY else Color.LTGRAY)
+                }
+            }
+            if (view is LinearLayout) for (i in 0 until view.childCount) recolor(view.getChildAt(i))
+            if (view is ScrollView) for (i in 0 until view.childCount) recolor(view.getChildAt(i))
+        }
+        recolor(rootLayout)
+        feed.setBackgroundColor(Color.TRANSPARENT)
         for (i in 0 until feed.childCount) {
             val card = feed.getChildAt(i) as? LinearLayout ?: continue
-            card.setBackgroundColor(cardColor)
+            card.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(cardColor)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), if (lightTheme) Color.rgb(220, 229, 238) else Color.rgb(39, 61, 84))
+            }
             for (j in 0 until card.childCount) {
                 val label = card.getChildAt(j) as? TextView ?: continue
                 label.setTextColor(if (j == 0) accentColor else textColor)
             }
         }
-        status.setTextColor(if (lightTheme) Color.DKGRAY else Color.LTGRAY)
     }
 
     private fun actionButton(parent: LinearLayout, label: String, action: () -> Unit) {
         val b = Button(this).apply {
             text = label
-            textSize = 9f
+            textSize = 11f
             isAllCaps = false
-            setTextColor(cyan)
-            minHeight = dp(38)
-            setPadding(dp(4), dp(6), dp(4), dp(6))
+            letterSpacing = 0.01f
+            gravity = Gravity.CENTER
+            setTextColor(if (lightTheme) Color.rgb(0, 119, 145) else cyan)
+            minHeight = dp(48)
+            setPadding(dp(8), dp(5), dp(8), dp(5))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(19, 37, 57))
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.rgb(48, 91, 116))
+                setColor(if (lightTheme) Color.WHITE else Color.rgb(20, 34, 55))
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), if (lightTheme) Color.rgb(210, 222, 234) else Color.rgb(48, 77, 101))
             }
             setOnClickListener { action() }
         }
-        parent.addView(b, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
-            setMargins(dp(3), dp(2), dp(3), dp(2))
+        parent.addView(b, LinearLayout.LayoutParams(0, -1, 1f).apply {
+            setMargins(dp(4), dp(1), dp(4), dp(1))
         })
     }
 
