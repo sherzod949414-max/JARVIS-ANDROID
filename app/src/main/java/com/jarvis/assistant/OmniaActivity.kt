@@ -231,10 +231,10 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         categoryRow("🎨\nIjod va yordam" to { openEcosystem() }, "▦\nBarcha mutaxassislar" to { openSpecialists() })
 
         val utilities = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actionButton(utilities, "⌕ Qidiruv", ::webSearch)
-        actionButton(utilities, "◉ Xotira", ::openMemory)
-        actionButton(utilities, "☼ Fon", ::toggleTheme)
-        actionButton(utilities, "◎ Reja", ::createPlanFromInput)
+        compactActionButton(utilities, "⌕ Qidiruv", ::webSearch)
+        compactActionButton(utilities, "◉ Xotira", ::openMemory)
+        compactActionButton(utilities, "☼ Fon", ::toggleTheme)
+        compactActionButton(utilities, "◎ Reja", ::createPlanFromInput)
         content.addView(utilities, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(10) })
 
         val feedTitle = TextView(this).apply {
@@ -317,7 +317,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         })
     }
 
-    private fun actionButton(parent: LinearLayout, label: String, action: () -> Unit) {
+    private fun compactActionButton(parent: LinearLayout, label: String, action: () -> Unit) {
         val b = TextView(this).apply {
             text = label
             textSize = 10f
