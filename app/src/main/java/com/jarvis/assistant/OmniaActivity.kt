@@ -104,7 +104,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         buildUi()
         checkServerStatus()
-        addMessage("OMNIA", "Salom. Men OMNIA — shaxsiy AI yordamchingizman. Savol bering yoki vazifa bering. Ovoz, xotira, reja va internet qidiruvi bo‘limlari tayyor.", false)
+        addMessage("OMNIA", "Salom! Men OMNIA — shaxsiy AI yordamchingizman. Istalgan mavzuda savol yozing yoki mikrofon orqali ayting. Savolingizga qarab kerakli mutaxassis yo‘nalishini avtomatik tanlayman.", false)
         handleWakeCommand(intent)
     }
 
@@ -129,9 +129,9 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
         status = TextView(this).apply {
-            text = "SERVER TEKSHIRILMOQDA…"
+            text = "YO‘NALISHNI AVTOMATIK ANIQLAYDI"
             textSize = 10f
-            letterSpacing = 0.06f
+            letterSpacing = 0.04f
             setTextColor(cyan)
             setPadding(0, dp(2), 0, 0)
         }
@@ -140,112 +140,51 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val settings = TextView(this).apply {
             text = "⚙"
-            textSize = 25f
+            textSize = 23f
             gravity = Gravity.CENTER
             setTextColor(cyan)
             setOnClickListener { configureApi() }
+            contentDescription = "Server sozlamalari"
         }
         header.addView(settings, LinearLayout.LayoutParams(dp(42), dp(48)))
-        root.addView(header, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(10) })
+        root.addView(header, LinearLayout.LayoutParams(-1, dp(70)).apply { bottomMargin = dp(10) })
 
         val scroll = ScrollView(this).apply { clipToPadding = false }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(2), dp(2), dp(2), dp(12))
+            setPadding(dp(2), dp(4), dp(2), dp(12))
         }
 
-        val countCard = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(12), dp(18), dp(12))
-            background = roundedPanel(Color.rgb(17, 31, 65), Color.rgb(35, 115, 190), 22)
-        }
-        val countText = TextView(this).apply {
-            text = "●  3 980\nMUTAXASSISLAR"
-            textSize = 17f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-        }
-        countCard.addView(countText, LinearLayout.LayoutParams(0, dp(58), 1f))
-        val premium = TextView(this).apply {
-            text = "✦  OMNIA AI\nSHAXSIY YORDAMCHI"
-            textSize = 11f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(255, 211, 105))
-            setPadding(dp(10), 0, 0, 0)
-        }
-        countCard.addView(premium, LinearLayout.LayoutParams(0, dp(58), 1f))
-        content.addView(countCard, LinearLayout.LayoutParams(-1, dp(82)).apply { bottomMargin = dp(12) })
-
-        val voicePanel = LinearLayout(this).apply {
+        val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(12), dp(12), dp(10))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             background = roundedPanel(Color.rgb(8, 20, 48), Color.rgb(0, 145, 220), 26)
         }
-        val mic = TextView(this).apply {
-            text = "🎙"
-            textSize = 48f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(Color.rgb(12, 37, 91))
-                setStroke(dp(3), Color.rgb(0, 205, 255))
-            }
-            elevation = dp(8).toFloat()
+        val orb = OmniaOrbView(this).apply {
             setOnClickListener { listen() }
+            contentDescription = "Ovozli savol berish"
         }
-        voicePanel.addView(mic, LinearLayout.LayoutParams(dp(116), dp(116)))
-        val speak = TextView(this).apply {
-            text = "GAPIRING  •  YOKI MATN KIRITING"
-            textSize = 11f
-            letterSpacing = 0.08f
+        hero.addView(orb, LinearLayout.LayoutParams(-1, dp(154)))
+        val heroText = TextView(this).apply {
+            text = "ISTALGAN MAVZUDA SAVOL BERING"
+            textSize = 12f
+            letterSpacing = 0.06f
             gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(190, 225, 255))
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(6), 0, dp(2))
         }
-        voicePanel.addView(speak)
-        content.addView(voicePanel, LinearLayout.LayoutParams(-1, dp(176)).apply { bottomMargin = dp(14) })
-
-        val section = TextView(this).apply {
-            text = "SIZ UCHUN IMKONIYATLAR"
+        hero.addView(heroText)
+        val subText = TextView(this).apply {
+            text = "OMNIA savolingizni tushunadi va kerakli mutaxassis yo‘nalishini o‘zi tanlaydi."
             textSize = 11f
-            letterSpacing = 0.12f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(cyan)
-            setPadding(dp(4), dp(2), 0, dp(8))
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(170, 195, 225))
         }
-        content.addView(section)
+        hero.addView(subText)
+        content.addView(hero, LinearLayout.LayoutParams(-1, dp(220)).apply { bottomMargin = dp(12) })
 
-        fun categoryRow(a: Pair<String, () -> Unit>, b: Pair<String, () -> Unit>) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            categoryButton(row, a.first, a.second, Color.rgb(48, 28, 102))
-            categoryButton(row, b.first, b.second, Color.rgb(7, 67, 87))
-            content.addView(row, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(8) })
-        }
-        categoryRow("📚\nBilim va ta’lim" to { chooseAgent() }, "💼\nBiznes va marketing" to { chooseAgent() })
-        categoryRow("💰\nMoliya va iqtisod" to { chooseAgent() }, "❤️\nSalomatlik" to { chooseAgent() })
-        categoryRow("⚖\nHuquq" to { chooseAgent() }, "⚛\nFan va muhandislik" to { chooseAgent() })
-        categoryRow("🎨\nIjod va yordam" to { openEcosystem() }, "▦\nBarcha mutaxassislar" to { openSpecialists() })
-
-        val utilities = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        compactActionButton(utilities, "⌕ Qidiruv", ::webSearch)
-        compactActionButton(utilities, "◉ Xotira", ::openMemory)
-        compactActionButton(utilities, "☼ Fon", ::toggleTheme)
-        compactActionButton(utilities, "◎ Reja", ::createPlanFromInput)
-        content.addView(utilities, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(10) })
-
-        val feedTitle = TextView(this).apply {
-            text = "SUHBAT"
-            textSize = 11f
-            letterSpacing = 0.12f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(cyan)
-            setPadding(dp(4), dp(6), 0, dp(6))
-        }
-        content.addView(feedTitle)
         feed = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, dp(8))
@@ -260,14 +199,24 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(dp(7), dp(5), dp(7), dp(5))
             background = roundedPanel(Color.rgb(12, 23, 48), Color.rgb(0, 132, 196), 22)
         }
+        val mic = TextView(this).apply {
+            text = "🎙"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = roundedPanel(Color.rgb(0, 55, 110), Color.rgb(0, 205, 255), 20)
+            setOnClickListener { listen() }
+            contentDescription = "Ovoz bilan savol berish"
+        }
+        composer.addView(mic, LinearLayout.LayoutParams(dp(48), dp(46)))
         input = EditText(this).apply {
             hint = "Savolingizni yozing…"
             setHintTextColor(Color.rgb(150, 170, 205))
             setTextColor(Color.WHITE)
             textSize = 14f
             minLines = 1
-            maxLines = 2
-            maxHeight = dp(64)
+            maxLines = 3
+            maxHeight = dp(82)
             gravity = Gravity.CENTER_VERTICAL
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             setPadding(dp(12), dp(8), dp(8), dp(8))
@@ -910,7 +859,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                 val coreAgentIds = setOf("general","voice","memory","research","phone","planner","coding","business","finance","documents","calendar","translator","creative","communications","smarthome","orchestrator","cyber","data","science","education","health","legal","travel","devices","engineering","strategist")
                 val requestUrl: String
                 val body: String
-                val teamMode = agentForRequest == "general" && prompt.length >= 5
+                val teamMode = agentForRequest == "general"
                 if (teamMode) {
                     requestUrl = "$apiBase/execute"
                     body = JSONObject().put("task", prompt).put("max_specialists", 4).toString()
