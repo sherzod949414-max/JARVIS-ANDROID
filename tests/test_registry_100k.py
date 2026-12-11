@@ -10,13 +10,13 @@ class RegistryVirtualProfilesTests(unittest.TestCase):
 
     def test_first_page_is_bounded_and_has_stable_ids(self):
         result = list_profiles(offset=0, limit=3)
-        self.assertEqual(result["total"], 398000)
+        self.assertEqual(result["total"], 498000)
         self.assertEqual(len(result["profiles"]), 3)
         self.assertEqual(result["profiles"][0]["id"], "OMNIA-000001")
         self.assertEqual(result["profiles"][2]["id"], "OMNIA-000003")
 
     def test_last_page_reaches_exact_registry_boundary(self):
-        result = list_profiles(offset=397999, limit=10)
+        result = list_profiles(offset=497999, limit=10)
         self.assertEqual(len(result["profiles"]), 1)
         self.assertEqual(result["profiles"][0]["id"], "OMNIA-498000")
 
