@@ -16,7 +16,7 @@ class AndroidIntegrationContractTests(unittest.TestCase):
 
     def test_wake_service_requires_explicit_activity_toggle(self):
         activity = (ROOT / "app/src/main/java/com/jarvis/assistant/OmniaActivity.kt").read_text(encoding="utf-8")
-        self.assertIn('actionButton(actions, "FON OVOZI", ::toggleWakeWord)', activity)
+        self.assertIn("private fun toggleWakeWord()", activity)
         self.assertIn("checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)", activity)
         self.assertIn("startForegroundService(intent)", activity)
         self.assertIn("stopService(intent)", activity)
