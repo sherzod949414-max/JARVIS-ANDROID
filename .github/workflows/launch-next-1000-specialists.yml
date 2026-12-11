@@ -1,0 +1,62 @@
+name: Launch next 1000 OMNIA specialists
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/launch-next-1000-specialists.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: omnia-specialist-batch-1000
+  cancel-in-progress: false
+
+jobs:
+  queue-batch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Wait for the 4,980-profile catalog to become live
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 40); do
+            response="$(curl --connect-timeout 10 --max-time 20 -fsS https://omnia-core.onrender.com/specialists/catalog/health || true)"
+            if [ -n "$response" ] && echo "$response" | jq -e '.status == "ok" and .specialist_profiles == 4980 and .unique_ids == 4980' >/dev/null; then
+              echo "Catalog is live:"
+              echo "$response" | jq .
+              exit 0
+            fi
+            echo "Waiting for Render deployment (attempt $attempt/40)..."
+            sleep 15
+          done
+          echo "The 4,980-profile catalog did not become healthy within 10 minutes."
+          exit 1
+
+      - name: Queue 1,000 specialist work items
+        shell: bash
+        run: |
+          set -euo pipefail
+          payload="$(python3 - <<'PY'
+          import json
+          print(json.dumps({
+              "limit": 1000,
+              "task": "O'z yo'nalishingiz bo'yicha asosiy vazifalaringizni tushuntiring. Shu sohada foydali amaliy tavsiyalar, muhim xavflar va bajarish mumkin bo'lgan 5 bosqichli ish rejasini o'zbek tilida ravon yozing. Faktlarni taxminlardan ajrating; bilmagan ma'lumotni yoki bajarilmagan tashqi amalni uydirmang."
+          }, ensure_ascii=False))
+          PY
+          )"
+          response="$(curl --connect-timeout 10 --max-time 60 -fsS \
+            -X POST https://omnia-core.onrender.com/specialists/batch/prepare \
+            -H 'Content-Type: application/json' \
+            --data "$payload")"
+          echo "$response" | jq .
+          echo "$response" | jq -e '.queued == 1000 and .status == "queued" and .ai_calls_made == 0' >/dev/null
+          batch_id="$(echo "$response" | jq -r '.batch_id')"
+          echo "## OMNIA specialist batch queued" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Batch ID: $batch_id" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Queued jobs: 1,000" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Catalog size: 4,980 specialist profiles" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Execution: sequential background processing; provider quotas apply" >> "$GITHUB_STEP_SUMMARY"
