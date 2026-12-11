@@ -5,8 +5,8 @@ from knowledge import parse_search_results, reconstruct_abstract, openalex_recor
 
 
 class SpecialistCatalogTests(unittest.TestCase):
-    def test_three_thousand_nine_hundred_eighty_unique_specialists(self):
-        self.assertEqual(len(SPECIALISTS), 3980)
+    def test_four_thousand_nine_hundred_eighty_unique_specialists(self):
+        self.assertEqual(len(SPECIALISTS), 4980)
         ids = [item["id"] for item in SPECIALISTS]
         self.assertEqual(len(ids), len(set(ids)))
 
@@ -111,3 +111,10 @@ class OpenKnowledgeTests(unittest.TestCase):
     def test_rejects_non_cc_by_content(self):
         work = {"title": "Restricted", "primary_location": {"license": "cc-by-nc", "landing_page_url": "https://example.org"}}
         self.assertIsNone(openalex_record_to_knowledge(work))
+
+    def test_generation_ten_has_one_thousand_profiles_in_fifty_domains(self):
+        generation = [item for item in SPECIALISTS if item.get("generation") == 10]
+        self.assertEqual(len(generation), 1000)
+        self.assertEqual(len({item["domain"] for item in generation}), 50)
+        self.assertEqual(len({item["id"] for item in generation}), 1000)
+
