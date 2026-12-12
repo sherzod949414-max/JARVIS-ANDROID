@@ -51,13 +51,18 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
     }
-    private val navy = Color.rgb(10, 16, 31)
-    private val panel = Color.rgb(22, 32, 53)
+    private val navy = Color.rgb(16, 23, 38)
+    private val panel = Color.rgb(27, 38, 57)
     private val cyan = Color.rgb(74, 220, 235)
     private val white = Color.rgb(238, 245, 255)
     private var lightTheme = false
     private lateinit var rootLayout: LinearLayout
     private lateinit var headerLayout: LinearLayout
+    private lateinit var voicePanel: LinearLayout
+    private lateinit var composerLayout: LinearLayout
+    private lateinit var chatTab: TextView
+    private lateinit var voiceTab: TextView
+    private var voiceMode = false
     private val apiBase get() = prefs.getString("api_base", "")!!.trim().trimEnd('/')
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
@@ -155,7 +160,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(dp(2), dp(4), dp(2), dp(12))
         }
 
-        val hero = LinearLayout(this).apply {
+        voicePanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(12), dp(12), dp(12))
@@ -165,7 +170,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { listen() }
             contentDescription = "Ovozli savol berish"
         }
-        hero.addView(orb, LinearLayout.LayoutParams(-1, dp(154)))
+        voicePanel.addView(orb, LinearLayout.LayoutParams(-1, dp(154)))
         val heroText = TextView(this).apply {
             text = "ISTALGAN MAVZUDA SAVOL BERING"
             textSize = 12f
@@ -175,15 +180,15 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(Color.rgb(190, 225, 255))
             setPadding(0, dp(6), 0, dp(2))
         }
-        hero.addView(heroText)
+        voicePanel.addView(heroText)
         val subText = TextView(this).apply {
             text = "OMNIA savolingizni tushunadi va kerakli mutaxassis yo‘nalishini o‘zi tanlaydi."
             textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(170, 195, 225))
         }
-        hero.addView(subText)
-        content.addView(hero, LinearLayout.LayoutParams(-1, dp(220)).apply { bottomMargin = dp(12) })
+        voicePanel.addView(subText)
+        content.addView(voicePanel, LinearLayout.LayoutParams(-1, dp(220)).apply { bottomMargin = dp(12) })
 
         feed = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -193,7 +198,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val composer = LinearLayout(this).apply {
+        composerLayout = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(7), dp(5), dp(7), dp(5))
@@ -208,7 +213,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { listen() }
             contentDescription = "Ovoz bilan savol berish"
         }
-        composer.addView(mic, LinearLayout.LayoutParams(dp(48), dp(46)))
+        composerLayout.addView(mic, LinearLayout.LayoutParams(dp(48), dp(46)))
         input = EditText(this).apply {
             hint = "Savolingizni yozing…"
             setHintTextColor(Color.rgb(150, 170, 205))
@@ -225,7 +230,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                 cornerRadius = dp(16).toFloat()
             }
         }
-        composer.addView(input, LinearLayout.LayoutParams(0, dp(48), 1f))
+        composerLayout.addView(input, LinearLayout.LayoutParams(0, dp(48), 1f))
         val send = Button(this).apply {
             text = "➤"
             textSize = 19f
@@ -234,14 +239,62 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             background = roundedPanel(Color.rgb(0, 125, 235), Color.rgb(0, 210, 255), 20)
             setOnClickListener { sendMessage() }
         }
-        composer.addView(send, LinearLayout.LayoutParams(dp(52), dp(46)))
-        root.addView(composer)
+        composerLayout.addView(send, LinearLayout.LayoutParams(dp(52), dp(46)))
+        root.addView(composerLayout)
+
+        val modeNav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(7), 0, dp(2))
+        }
+        chatTab = TextView(this).apply {
+            text = "▤  CHAT"
+            gravity = Gravity.CENTER
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(18), dp(11), dp(18), dp(11))
+            setOnClickListener { setMode(false) }
+        }
+        voiceTab = TextView(this).apply {
+            text = "🎙  OVOZ"
+            gravity = Gravity.CENTER
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(18), dp(11), dp(18), dp(11))
+            setOnClickListener { setMode(true) }
+        }
+        modeNav.addView(chatTab, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+        modeNav.addView(voiceTab, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+        root.addView(modeNav)
 
         rootLayout = root
         headerLayout = header
         lightTheme = prefs.getBoolean("light_theme", false)
         applyTheme()
         setContentView(root)
+        setMode(false)
+    }
+
+    private fun setMode(showVoice: Boolean) {
+        voiceMode = showVoice
+        feed.visibility = if (showVoice) View.GONE else View.VISIBLE
+        composerLayout.visibility = if (showVoice) View.GONE else View.VISIBLE
+        chatTab.setTextColor(if (showVoice) Color.rgb(150, 169, 190) else Color.WHITE)
+        voiceTab.setTextColor(if (showVoice) Color.WHITE else Color.rgb(150, 169, 190))
+        chatTab.background = roundedPanel(
+            if (showVoice) Color.rgb(23, 34, 52) else Color.rgb(0, 115, 150),
+            if (showVoice) Color.rgb(50, 70, 92) else cyan, 18)
+        voiceTab.background = roundedPanel(
+            if (showVoice) Color.rgb(0, 115, 150) else Color.rgb(23, 34, 52),
+            if (showVoice) cyan else Color.rgb(50, 70, 92), 18)
+        val heroTitle = if (showVoice) "OVOZLI YORDAMCHI" else "ISTALGAN MAVZUDA SAVOL BERING"
+        val heroHint = if (showVoice) "Orbga teging va o‘zbek tilida gapiring. Javob ovoz chiqarib o‘qiladi."
+            else "OMNIA savolingizni tushunadi va kerakli mutaxassis yo‘nalishini o‘zi tanlaydi."
+        if (voicePanel.childCount >= 3) {
+            (voicePanel.getChildAt(1) as? TextView)?.text = heroTitle
+            (voicePanel.getChildAt(2) as? TextView)?.text = heroHint
+        }
+        status.text = if (showVoice) "OVOZ REJIMI • MIKROFONGA TEGINING" else "CHAT REJIMI • YO‘NALISH AVTOMATIK"
     }
 
     private fun roundedPanel(fill: Int, stroke: Int, radius: Int): android.graphics.drawable.GradientDrawable =
@@ -299,7 +352,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         rootLayout.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
             if (lightTheme) intArrayOf(Color.rgb(248, 250, 253), backgroundColor)
-            else intArrayOf(Color.rgb(7, 13, 27), Color.rgb(16, 29, 49))
+            else intArrayOf(Color.rgb(12, 19, 34), Color.rgb(25, 39, 59))
         )
         headerLayout.background = android.graphics.drawable.GradientDrawable().apply {
             setColor(headerColor)
