@@ -1191,31 +1191,51 @@ async def run_one_specialist(agent_id: str, request: AgentRunRequest):
 class SpecialistBatchPrepare(BaseModel):
     task: str = Field(min_length=5, max_length=12000)
     limit: int = Field(default=1000, ge=1, le=1000)
+    offset: int = Field(default=0, ge=0, le=10000)
+    batch_key: Optional[str] = Field(default=None, min_length=1, max_length=80)
 
 @app.post("/specialists/batch/prepare")
 def prepare_specialist_batch(request: SpecialistBatchPrepare):
-    """Create one queued job per catalog specialist. No AI calls are made by this endpoint."""
+    """Queue a non-overlapping catalog slice; batch_key makes scheduled retries idempotent."""
     task = request.task.strip()
     safety = core_security_check(task)
     if safety["decision"] == "blocked":
         raise HTTPException(403, "Task blocked by OMNIA Security Guardian")
+    if request.offset + request.limit > len(SPECIALISTS):
+        raise HTTPException(400, "Requested specialist range exceeds the catalog")
+    if request.batch_key and not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", request.batch_key):
+        raise HTTPException(400, "batch_key may contain only letters, numbers, underscores and hyphens")
     now = time.time()
     c = db()
     try:
-        existing = c.execute(
+        if request.batch_key:
+            marker = '"batch_key":"' + request.batch_key + '"'
+            prior = c.execute(
+                "SELECT plan FROM jobs WHERE title LIKE 'specialist-batch:%' AND plan LIKE ? LIMIT 1",
+                ("%" + marker + "%",)
+            ).fetchone()
+            if prior:
+                prior_plan = json.loads(prior["plan"])
+                return {"batch_id":prior_plan["batch_id"],"queued":0,
+                        "catalog_total":len(SPECIALISTS),"status":"already_created",
+                        "batch_key":request.batch_key,"ai_calls_made":0}
+        active = c.execute(
             "SELECT id FROM jobs WHERE status IN ('queued','running') AND title LIKE 'specialist-batch:%' LIMIT 1"
         ).fetchone()
-        if existing:
+        if active:
             raise HTTPException(409, "A specialist batch is already queued")
         batch_id = str(int(now * 1000))
+        selected = SPECIALISTS[request.offset:request.offset + request.limit]
         rows = [(now, now, "specialist-batch:" + batch_id + ":" + p["id"],
-                 "queued", json.dumps({"batch_id":batch_id,"specialist_id":p["id"],
-                 "task":task}, ensure_ascii=False), "") for p in SPECIALISTS[:request.limit]]
+                 "queued", json.dumps({"batch_id":batch_id,"batch_key":request.batch_key,
+                 "specialist_id":p["id"],"catalog_offset":request.offset,"task":task},
+                 ensure_ascii=False, separators=(",",":")), "") for p in selected]
         c.executemany(
             "INSERT INTO jobs(created,updated,title,status,plan,result) VALUES(?,?,?,?,?,?)", rows
         )
         c.commit()
-        return {"batch_id":batch_id,"queued":len(rows),"catalog_total":len(SPECIALISTS),"status":"queued",
+        return {"batch_id":batch_id,"queued":len(rows),"catalog_total":len(SPECIALISTS),
+                "catalog_offset":request.offset,"status":"queued","batch_key":request.batch_key,
                 "ai_calls_made":0,"note":"Jobs are queued; the background worker processes them sequentially using the configured shared model provider. Provider quotas still apply."}
     finally:
         c.close()
