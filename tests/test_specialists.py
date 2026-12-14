@@ -6,10 +6,19 @@ from knowledge import parse_search_results, reconstruct_abstract, openalex_recor
 
 class SpecialistCatalogTests(unittest.TestCase):
     def test_four_thousand_nine_hundred_eighty_unique_specialists(self):
-        self.assertEqual(len(SPECIALISTS), 4980)
+        self.assertEqual(len(SPECIALISTS), 4981)
         ids = [item["id"] for item in SPECIALISTS]
         self.assertEqual(len(ids), len(set(ids)))
 
+    def test_trading_volume_profile_specialist_is_registered(self):
+        matches = [item for item in SPECIALISTS if item["id"] == "v11_trading_volume_profile_specialist"]
+        self.assertEqual(len(matches), 1)
+        specialist = matches[0]
+        self.assertEqual(specialist["domain"], "Trading and Market Microstructure")
+        self.assertEqual(specialist["generation"], 11)
+        self.assertIn("high-volume nodes", specialist["description"])
+        self.assertIn("invalidation levels", specialist["description"])
+        self.assertIn("Never fabricates live prices", specialist["description"])
 
     def test_second_generation_contains_one_thousand_profiles(self):
         second = [item for item in SPECIALISTS if item.get("generation") == 2]
@@ -50,7 +59,6 @@ class SpecialistCatalogTests(unittest.TestCase):
         self.assertEqual(len({item["domain"] for item in generation}), 10)
         self.assertEqual(len({item["id"] for item in generation}), 200)
 
-
     def test_generation_nine_has_two_hundred_profiles_in_ten_domains(self):
         generation = [item for item in SPECIALISTS if item.get("generation") == 9]
         self.assertEqual(len(generation), 200)
@@ -78,10 +86,6 @@ class SearchParserTests(unittest.TestCase):
         self.assertEqual(result[0]["title"], "Official guide")
         self.assertEqual(result[0]["url"], "https://example.org/guide")
         self.assertIn("documentation", result[0]["snippet"])
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class OpenKnowledgeTests(unittest.TestCase):
@@ -118,3 +122,6 @@ class OpenKnowledgeTests(unittest.TestCase):
         self.assertEqual(len({item["domain"] for item in generation}), 50)
         self.assertEqual(len({item["id"] for item in generation}), 1000)
 
+
+if __name__ == "__main__":
+    unittest.main()
