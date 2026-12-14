@@ -86,7 +86,10 @@ async def _specialist_queue_worker():
 
 @app.get("/health")
 def health():
-    return {"status":"ok","service":"omnia-core","version":APP_VERSION}
+    # This reports provider configuration, not a live upstream connectivity check.
+    configured = bool(provider_configs())
+    return {"status":"ok","service":"omnia-core","version":APP_VERSION,
+            "ai_connected":configured,"ai_configured":configured}
 
 @app.get("/specialists/catalog/health")
 def specialist_catalog_health():
