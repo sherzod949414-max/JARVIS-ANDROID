@@ -1,4 +1,4 @@
-"""Generated directory of 3,180 OMNIA specialist role profiles.
+"""Generated directory of OMNIA specialist role profiles.
 These are role configurations routed through configured model providers, not separate trained models.
 """
 DOMAINS = [["AI Engineering","AI Platform"],["Machine Learning","AI Platform"],["Deep Learning","AI Platform"],["Natural Language Processing","AI Platform"],["Computer Vision","AI Platform"],["Speech Technology","AI Platform"],["Data Science","Data"],["Data Engineering","Data"],["Analytics","Data"],["Statistics","Science"],["Cyber Defense","Security"],["Cloud Security","Security"],["Application Security","Security"],["Digital Forensics","Security"],["Privacy Engineering","Security"],["Network Engineering","Infrastructure"],["Cloud Architecture","Infrastructure"],["DevOps","Development"],["Site Reliability","Infrastructure"],["Backend Engineering","Development"],["Frontend Engineering","Development"],["Android Development","Development"],["iOS Development","Development"],["Game Development","Development"],["QA Engineering","Development"],["Database Engineering","Data"],["UX Design","Creative"],["Product Design","Creative"],["Graphic Design","Creative"],["Video Production","Media"],["Audio Engineering","Media"],["Writing and Publishing","Media"],["Marketing","Business"],["Sales Operations","Business"],["Business Strategy","Business"],["Finance","Finance"],["Accounting","Finance"],["Risk Management","Finance"],["Economics","Finance"],["Legal Operations","Productivity"],["Education","Learning"],["Language Learning","Learning"],["Scientific Research","Science"],["Physics","Science"],["Chemistry","Science"],["Biology","Science"],["Environmental Science","Science"],["Mechanical Engineering","Engineering"],["Electrical Engineering","Engineering"],["Robotics","Engineering"]]
@@ -16,8 +16,6 @@ for domain, category in DOMAINS:
             "description": f"{role_desc.capitalize()} within {domain}. Works with OMNIA CORE, states assumptions, produces verifiable deliverables, and requests approval before external or high-impact actions."
         })
 
-
-# Second expansion: 1,000 additional specialist profiles across 50 new domains.
 from specialists_expansion import EXTRA_SPECIALISTS
 from specialists_pro import NEW_SPECIALISTS
 from knowledge_specialists import KNOWLEDGE_SPECIALISTS
@@ -29,6 +27,8 @@ from specialists_expansion_v7 import EXTRA_SPECIALISTS_V7
 from specialists_expansion_v8 import EXTRA_SPECIALISTS_V8
 from specialists_expansion_v9 import EXTRA_SPECIALISTS_V9
 from specialists_expansion_v10 import EXTRA_SPECIALISTS_V10
+from specialists_expansion_v11 import EXTRA_SPECIALISTS_V11
+
 SPECIALISTS.extend(EXTRA_SPECIALISTS)
 SPECIALISTS.extend(NEW_SPECIALISTS)
 SPECIALISTS.extend(KNOWLEDGE_SPECIALISTS)
@@ -40,5 +40,7 @@ SPECIALISTS.extend(EXTRA_SPECIALISTS_V7)
 SPECIALISTS.extend(EXTRA_SPECIALISTS_V8)
 SPECIALISTS.extend(EXTRA_SPECIALISTS_V9)
 SPECIALISTS.extend(EXTRA_SPECIALISTS_V10)
-assert len(SPECIALISTS) == 4980
-assert len({item["id"] for item in SPECIALISTS}) == 4980
+SPECIALISTS.extend(EXTRA_SPECIALISTS_V11)
+
+assert len(SPECIALISTS) == 4981
+assert len({item["id"] for item in SPECIALISTS}) == 4981
