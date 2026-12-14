@@ -18,7 +18,7 @@ class SpecialistCatalogTests(unittest.TestCase):
         self.assertEqual(specialist["generation"], 11)
         self.assertIn("high-volume nodes", specialist["description"])
         self.assertIn("invalidation levels", specialist["description"])
-        self.assertIn("never fabricates live prices", specialist["description"])
+        self.assertIn("Never fabricates live prices", specialist["description"])
 
     def test_second_generation_contains_one_thousand_profiles(self):
         second = [item for item in SPECIALISTS if item.get("generation") == 2]
