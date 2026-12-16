@@ -265,6 +265,17 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         }
         modeNav.addView(chatTab, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
         modeNav.addView(voiceTab, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+        val marketTab = TextView(this).apply {
+            text = "📈  BOZOR"
+            gravity = Gravity.CENTER
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(10), dp(11), dp(10), dp(11))
+            setTextColor(cyan)
+            background = roundedPanel(Color.rgb(17, 32, 57), Color.rgb(40, 86, 130), 18)
+            setOnClickListener { startActivity(Intent(this@OmniaActivity, UniversalTradingActivity::class.java)) }
+        }
+        modeNav.addView(marketTab, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
         root.addView(modeNav)
 
         rootLayout = root
