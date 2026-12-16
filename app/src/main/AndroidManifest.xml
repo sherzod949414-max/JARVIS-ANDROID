@@ -18,6 +18,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".SignalActivity" android:exported="false" />
+        <activity android:name=".UniversalTradingActivity" android:exported="false" />
         <service
             android:name=".OmniaWakeService"
             android:exported="false"
