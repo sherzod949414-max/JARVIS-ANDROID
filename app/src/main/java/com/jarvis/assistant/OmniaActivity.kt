@@ -980,7 +980,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                 addMessage("XADICHA", answer, false)
                 runOnUiThread {
                     if (!activityDestroyed) {
-                        tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "omnia-reply")
+                        tts?.speak("Bismillahir rohmanir rohiym. $answer", TextToSpeech.QUEUE_FLUSH, null, "omnia-reply")
                         status.text = "PERSONAL AI • READY"
                     }
                 }
