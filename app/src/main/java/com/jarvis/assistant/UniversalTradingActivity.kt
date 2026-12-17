@@ -24,9 +24,13 @@ class UniversalTradingActivity : Activity() {
     private lateinit var results: TextView
     private lateinit var scan: Button
     private lateinit var symbolsInput: EditText
+    // Yahoo Finance ticker equivalents for instruments visible in the user's AMarkets screenshots.
+    // These are reference-data symbols, not guaranteed broker symbol/feed identifiers.
     private val defaults = listOf(
-        "EURUSD=X", "GBPUSD=X", "USDJPY=X", "AUDUSD=X", "USDCAD=X",
-        "GC=F", "SI=F", "CL=F", "NG=F", "HG=F",
+        "AUDCAD=X", "AUDCHF=X", "AUDJPY=X", "AUDNZD=X", "AUDUSD=X", "CADCHF=X",
+        "XAUUSD=X", "XAGUSD=X", "HG=F", "PL=F",
+        "EURUSD=X", "GBPUSD=X", "USDJPY=X", "USDCAD=X",
+        "GC=F", "SI=F", "CL=F", "NG=F",
         "^GSPC", "^NDX", "^DJI", "^FTSE", "^GDAXI",
         "BTC-USD", "ETH-USD", "SOL-USD",
         "AAPL", "MSFT", "NVDA", "TSLA", "AMZN"
