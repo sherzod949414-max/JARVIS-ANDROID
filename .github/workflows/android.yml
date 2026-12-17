@@ -1,6 +1,6 @@
 name: Build XADICHA APK
 
-# Build the installable APK after Android source changes on main; manual runs remain available.
+# Build the installable APK after Android source changes on main or the XADICHA feature branch; manual runs remain available.
 on:
   push:
     branches: [main, feature/android-universal-market-scanner]
@@ -31,7 +31,7 @@ jobs:
           gradle-version: '8.9'
       - name: Build XADICHA APK
         run: gradle assembleDebug
-      - name: Upload OMNIA APK
+      - name: Upload XADICHA APK
         uses: actions/upload-artifact@v4
         with:
           name: XADICHA-APK
