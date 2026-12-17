@@ -437,6 +437,10 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun addMessage(who: String, text: String, user: Boolean) {
+        val bismillah = "Bismillahir rohmanir rohiym"
+        val displayText = if (!user && !text.trimStart().startsWith(bismillah, ignoreCase = true)) {
+            "$bismillah\\n\\n$text"
+        } else text
         runOnUiThread {
             if (activityDestroyed) return@runOnUiThread
             val card = LinearLayout(this).apply {
@@ -448,7 +452,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                 this.text = who; textSize = 11f; setTextColor(cyan); typeface = Typeface.DEFAULT_BOLD
             }
             val body = TextView(this).apply {
-                this.text = text; textSize = 15f; setTextColor(white); setPadding(0, 5, 0, 0)
+                this.text = displayText; textSize = 15f; setTextColor(white); setPadding(0, 5, 0, 0)
             }
             card.addView(label); card.addView(body)
             val lp = LinearLayout.LayoutParams(-1, -2); lp.setMargins(0, 5, 0, 8)
