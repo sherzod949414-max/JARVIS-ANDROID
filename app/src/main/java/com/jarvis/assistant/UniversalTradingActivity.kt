@@ -38,27 +38,27 @@ class UniversalTradingActivity : Activity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun panel() = android.graphics.drawable.GradientDrawable().apply {
-        setColor(Color.rgb(17, 31, 49)); cornerRadius = dp(18).toFloat()
-        setStroke(dp(1), Color.rgb(43, 69, 94))
+        setColor(Color.rgb(25, 17, 38)); cornerRadius = dp(18).toFloat()
+        setStroke(dp(1), Color.rgb(87, 61, 116))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(7, 16, 29))
+            setBackgroundColor(Color.rgb(8, 6, 16))
             setPadding(dp(16), dp(14), dp(16), dp(12))
         }
         val header = TextView(this).apply {
-            text = "OMNIA  /  UNIVERSAL MARKET SCANNER"
+            text = "XADICHA  /  UNIVERSAL MARKET SCANNER"
             textSize = 19f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(76, 222, 222))
+            setTextColor(Color.rgb(196, 160, 255))
             setPadding(0, dp(8), 0, dp(6))
         }
         root.addView(header)
         val warning = TextView(this).apply {
             text = "SIGNAL ONLY • ORDER OCHMAYDI • DEMO/TAHLIL UCHUN"
-            textSize = 10f; setTextColor(Color.rgb(255, 190, 90))
+            textSize = 10f; setTextColor(Color.rgb(224, 191, 255))
             setPadding(0, 0, 0, dp(12))
         }
         root.addView(warning)
@@ -84,10 +84,10 @@ class UniversalTradingActivity : Activity() {
         scan = Button(this).apply {
             text = "BARCHA INSTRUMENTLARNI TAHLIL QILISH"
             isAllCaps = false; textSize = 12f
-            setTextColor(Color.rgb(5, 24, 34))
+            setTextColor(Color.rgb(24, 12, 39))
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(68, 224, 192), Color.rgb(73, 185, 231))
+                intArrayOf(Color.rgb(119, 69, 185), Color.rgb(205, 177, 255))
             ).apply { cornerRadius = dp(14).toFloat() }
             setOnClickListener { startScan() }
         }
@@ -98,7 +98,7 @@ class UniversalTradingActivity : Activity() {
         val scroll = ScrollView(this)
         results = TextView(this).apply {
             text = "Tayyor. Instrumentlarni tekshirib, TAHLIL tugmasini bosing."
-            textSize = 13f; setTextColor(Color.rgb(225, 235, 245))
+            textSize = 13f; setTextColor(Color.rgb(235, 226, 247))
             setLineSpacing(dp(4).toFloat(), 1f)
             background = panel()
             setPadding(dp(14), dp(14), dp(14), dp(14))
@@ -108,7 +108,7 @@ class UniversalTradingActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "Manba: Yahoo Finance ommaviy ma'lumotlari. Bu AMarkets kotirovkasi emas; broker symbol suffixlari va narxlari farq qilishi mumkin. Har bir ticker manbada mavjud bo'lishi shart. BUY/SELL signal foyda kafolati emas."
             textSize = 10f; gravity = Gravity.CENTER
-            setTextColor(Color.rgb(139, 158, 180)); setPadding(dp(4), dp(10), dp(4), 0)
+            setTextColor(Color.rgb(164, 146, 185)); setPadding(dp(4), dp(10), dp(4), 0)
         })
         setContentView(root)
     }
@@ -124,7 +124,7 @@ class UniversalTradingActivity : Activity() {
         val url = URL("https://query1.finance.yahoo.com/v8/finance/chart/$encoded?range=3mo&interval=1d")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"; connectTimeout = 10000; readTimeout = 15000
-            setRequestProperty("User-Agent", "Mozilla/5.0 OMNIA-Android")
+            setRequestProperty("User-Agent", "Mozilla/5.0 XADICHA-Android")
         }
         val raw = try {
             val code = conn.responseCode
@@ -218,7 +218,7 @@ class UniversalTradingActivity : Activity() {
             }
             val valid = rows.filterNotNull()
             val display = buildString {
-                append("OMNIA • MULTI-ASSET SCAN\n")
+                append("XADICHA • MULTI-ASSET SCAN\n")
                 append("So‘raldi: ${symbols.size} • Ma'lumot olindi: ${valid.size}\n\n")
                 if (valid.isEmpty()) append("Ma'lumot kelmadi. Internet yoki ticker nomini tekshiring.\n")
                 valid.forEach { s ->
