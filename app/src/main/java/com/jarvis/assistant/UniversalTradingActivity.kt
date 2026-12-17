@@ -205,7 +205,7 @@ class UniversalTradingActivity : Activity() {
         val tasks = symbols.map { symbol ->
             worker.submit<Signal?> {
                 try { download(symbol) } catch (e: Exception) {
-                    android.util.Log.w("OMNIA_MARKET", "$symbol: ${e.message}")
+                    android.util.Log.w("XADICHA_MARKET", "$symbol: ${e.message}")
                     null
                 }
             }
