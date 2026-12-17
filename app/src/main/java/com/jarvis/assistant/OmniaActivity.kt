@@ -51,9 +51,9 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
     }
-    private val navy = Color.rgb(16, 23, 38)
-    private val panel = Color.rgb(27, 38, 57)
-    private val cyan = Color.rgb(74, 220, 235)
+    private val navy = Color.rgb(9, 8, 18)
+    private val panel = Color.rgb(25, 19, 39)
+    private val cyan = Color.rgb(196, 160, 255)
     private val white = Color.rgb(238, 245, 255)
     private var lightTheme = false
     private lateinit var rootLayout: LinearLayout
@@ -109,7 +109,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         buildUi()
         checkServerStatus()
-        addMessage("OMNIA", "Salom! Men OMNIA — shaxsiy AI yordamchingizman. Istalgan mavzuda savol yozing yoki mikrofon orqali ayting. Savolingizga qarab kerakli mutaxassis yo‘nalishini avtomatik tanlayman.", false)
+        addMessage("OMNIA", "Salom! Men XADICHA — shaxsiy AI yordamchingizman. Istalgan mavzuda savol yozing yoki mikrofon orqali ayting. Savolingizga qarab kerakli mutaxassis yo‘nalishini avtomatik tanlayman.", false)
         handleWakeCommand(intent)
     }
 
@@ -123,11 +123,11 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(8), dp(14), dp(8))
-            background = roundedPanel(Color.rgb(12, 22, 43), Color.rgb(45, 80, 135), 24)
+            background = roundedPanel(Color.rgb(20, 12, 34), Color.rgb(128, 83, 190), 24)
         }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val title = TextView(this).apply {
-            text = "∞  OMNIA"
+            text = "✦  XADICHA"
             textSize = 27f
             letterSpacing = 0.06f
             setTextColor(Color.rgb(238, 246, 255))
@@ -164,7 +164,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = roundedPanel(Color.rgb(8, 20, 48), Color.rgb(0, 145, 220), 26)
+            background = roundedPanel(Color.rgb(18, 10, 34), Color.rgb(145, 91, 220), 26)
         }
         val orb = OmniaOrbView(this).apply {
             setOnClickListener { listen() }
@@ -182,7 +182,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         }
         voicePanel.addView(heroText)
         val subText = TextView(this).apply {
-            text = "OMNIA savolingizni tushunadi va kerakli mutaxassis yo‘nalishini o‘zi tanlaydi."
+            text = "XADICHA savolingizni tushunadi va kerakli mutaxassis yo‘nalishini o‘zi tanlaydi."
             textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(170, 195, 225))
@@ -202,14 +202,14 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(7), dp(5), dp(7), dp(5))
-            background = roundedPanel(Color.rgb(12, 23, 48), Color.rgb(0, 132, 196), 22)
+            background = roundedPanel(Color.rgb(20, 12, 36), Color.rgb(126, 78, 190), 22)
         }
         val mic = TextView(this).apply {
             text = "🎙"
             textSize = 22f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = roundedPanel(Color.rgb(0, 55, 110), Color.rgb(0, 205, 255), 20)
+            background = roundedPanel(Color.rgb(57, 31, 91), Color.rgb(190, 148, 255), 20)
             setOnClickListener { listen() }
             contentDescription = "Ovoz bilan savol berish"
         }
@@ -236,7 +236,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 19f
             isAllCaps = false
             setTextColor(Color.WHITE)
-            background = roundedPanel(Color.rgb(0, 125, 235), Color.rgb(0, 210, 255), 20)
+            background = roundedPanel(Color.rgb(111, 63, 180), Color.rgb(203, 174, 255), 20)
             setOnClickListener { sendMessage() }
         }
         composerLayout.addView(send, LinearLayout.LayoutParams(dp(52), dp(46)))
@@ -272,7 +272,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(10), dp(11), dp(10), dp(11))
             setTextColor(cyan)
-            background = roundedPanel(Color.rgb(17, 32, 57), Color.rgb(40, 86, 130), 18)
+            background = roundedPanel(Color.rgb(28, 19, 43), Color.rgb(104, 72, 143), 18)
             setOnClickListener { startActivity(Intent(this@OmniaActivity, UniversalTradingActivity::class.java)) }
         }
         modeNav.addView(marketTab, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
@@ -293,14 +293,14 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         chatTab.setTextColor(if (showVoice) Color.rgb(150, 169, 190) else Color.WHITE)
         voiceTab.setTextColor(if (showVoice) Color.WHITE else Color.rgb(150, 169, 190))
         chatTab.background = roundedPanel(
-            if (showVoice) Color.rgb(23, 34, 52) else Color.rgb(0, 115, 150),
+            if (showVoice) Color.rgb(23, 34, 52) else Color.rgb(105, 61, 164),
             if (showVoice) Color.rgb(50, 70, 92) else cyan, 18)
         voiceTab.background = roundedPanel(
-            if (showVoice) Color.rgb(0, 115, 150) else Color.rgb(23, 34, 52),
+            if (showVoice) Color.rgb(105, 61, 164) else Color.rgb(23, 34, 52),
             if (showVoice) cyan else Color.rgb(50, 70, 92), 18)
         val heroTitle = if (showVoice) "OVOZLI YORDAMCHI" else "ISTALGAN MAVZUDA SAVOL BERING"
         val heroHint = if (showVoice) "Orbga teging va o‘zbek tilida gapiring. Javob ovoz chiqarib o‘qiladi."
-            else "OMNIA savolingizni tushunadi va kerakli mutaxassis yo‘nalishini o‘zi tanlaydi."
+            else "XADICHA savolingizni tushunadi va kerakli mutaxassis yo‘nalishini o‘zi tanlaydi."
         if (voicePanel.childCount >= 3) {
             (voicePanel.getChildAt(1) as? TextView)?.text = heroTitle
             (voicePanel.getChildAt(2) as? TextView)?.text = heroHint
@@ -337,7 +337,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(cyan)
-            background = roundedPanel(Color.rgb(17, 32, 57), Color.rgb(40, 86, 130), 16)
+            background = roundedPanel(Color.rgb(28, 19, 43), Color.rgb(104, 72, 143), 16)
             setOnClickListener { action() }
         }
         parent.addView(b, LinearLayout.LayoutParams(0, -1, 1f).apply {
@@ -356,19 +356,19 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private fun applyTheme() {
         if (!::rootLayout.isInitialized || !::headerLayout.isInitialized) return
         val backgroundColor = if (lightTheme) Color.rgb(239, 244, 250) else navy
-        val headerColor = if (lightTheme) Color.rgb(255, 255, 255) else Color.rgb(17, 29, 49)
-        val cardColor = if (lightTheme) Color.rgb(255, 255, 255) else Color.rgb(20, 34, 55)
+        val headerColor = if (lightTheme) Color.rgb(255, 255, 255) else Color.rgb(20, 13, 31)
+        val cardColor = if (lightTheme) Color.rgb(255, 255, 255) else Color.rgb(26, 18, 39)
         val textColor = if (lightTheme) Color.rgb(25, 42, 62) else white
         val accentColor = if (lightTheme) Color.rgb(0, 119, 145) else cyan
         rootLayout.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
             if (lightTheme) intArrayOf(Color.rgb(248, 250, 253), backgroundColor)
-            else intArrayOf(Color.rgb(12, 19, 34), Color.rgb(25, 39, 59))
+            else intArrayOf(Color.rgb(7, 6, 14), Color.rgb(34, 22, 51))
         )
         headerLayout.background = android.graphics.drawable.GradientDrawable().apply {
             setColor(headerColor)
             cornerRadius = dp(26).toFloat()
-            setStroke(dp(1), if (lightTheme) Color.rgb(205, 218, 231) else Color.rgb(45, 75, 100))
+            setStroke(dp(1), if (lightTheme) Color.rgb(205, 218, 231) else Color.rgb(105, 76, 139))
         }
         fun recolor(view: View) {
             when (view) {
@@ -379,7 +379,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                         setColor(if (isSend) accentColor else cardColor)
                         cornerRadius = dp(if (isSend) 16 else 18).toFloat()
                         setStroke(dp(1), if (isSend) accentColor else
-                            if (lightTheme) Color.rgb(210, 222, 234) else Color.rgb(48, 77, 101))
+                            if (lightTheme) Color.rgb(210, 222, 234) else Color.rgb(87, 62, 116))
                     }
                 }
                 is EditText -> {
@@ -405,7 +405,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             card.background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(cardColor)
                 cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), if (lightTheme) Color.rgb(220, 229, 238) else Color.rgb(39, 61, 84))
+                setStroke(dp(1), if (lightTheme) Color.rgb(220, 229, 238) else Color.rgb(66, 48, 91))
             }
             for (j in 0 until card.childCount) {
                 val label = card.getChildAt(j) as? TextView ?: continue
@@ -425,9 +425,9 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             minHeight = dp(48)
             setPadding(dp(8), dp(5), dp(8), dp(5))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(if (lightTheme) Color.WHITE else Color.rgb(20, 34, 55))
+                setColor(if (lightTheme) Color.WHITE else Color.rgb(26, 18, 39))
                 cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), if (lightTheme) Color.rgb(210, 222, 234) else Color.rgb(48, 77, 101))
+                setStroke(dp(1), if (lightTheme) Color.rgb(210, 222, 234) else Color.rgb(87, 62, 116))
             }
             setOnClickListener { action() }
         }
@@ -1237,7 +1237,7 @@ private class OmniaOrbView(context: Context) : View(context) {
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.5f
-        color = Color.argb(150, 88, 220, 245)
+        color = Color.argb(170, 197, 157, 255)
     }
     private val core = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1258,19 +1258,19 @@ private class OmniaOrbView(context: Context) : View(context) {
             null, Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, radius * 1.7f, glow)
         core.shader = RadialGradient(cx - radius * .25f, cy - radius * .30f, radius * 1.25f,
-            intArrayOf(Color.rgb(153, 248, 255), Color.rgb(38, 153, 204), Color.rgb(10, 35, 74)),
+            intArrayOf(Color.rgb(239, 222, 255), Color.rgb(139, 82, 208), Color.rgb(31, 14, 58)),
             floatArrayOf(0f, .42f, 1f), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, radius, core)
         core.shader = null
         canvas.drawCircle(cx, cy, radius * 1.22f, ring)
         ring.strokeWidth = 1f
-        ring.color = Color.argb(90, 100, 225, 245)
+        ring.color = Color.argb(100, 193, 148, 255)
         canvas.drawCircle(cx, cy, radius * 1.43f, ring)
-        ring.color = Color.argb(150, 88, 220, 245)
+        ring.color = Color.argb(170, 197, 157, 255)
         canvas.drawArc(RectF(cx - radius * 1.55f, cy - radius * 1.55f,
             cx + radius * 1.55f, cy + radius * 1.55f), 205f, 125f, false, ring)
         canvas.drawArc(RectF(cx - radius * 1.55f, cy - radius * 1.55f,
             cx + radius * 1.55f, cy + radius * 1.55f), 25f, 105f, false, ring)
-        canvas.drawText("O M N I A", cx, height - 5f * density, label)
+        canvas.drawText("X A D I C H A", cx, height - 5f * density, label)
     }
 }
