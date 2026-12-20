@@ -1371,6 +1371,38 @@ def _activate_specialist_batch_jobs(connection, batch_id: str) -> int:
     return activated
 
 
+def _cancel_pending_specialist_batch_jobs(connection, batch_id: str) -> dict:
+    """Cancel only jobs that have not started; running provider calls are left untouched."""
+    cursor = connection.execute(
+        "UPDATE jobs SET status='cancelled', updated=? WHERE title LIKE ? AND status IN ('prepared','queued')",
+        (time.time(), "specialist-batch:" + batch_id + ":%")
+    )
+    remaining_running = connection.execute(
+        "SELECT COUNT(*) AS n FROM jobs WHERE title LIKE ? AND status='running'",
+        ("specialist-batch:" + batch_id + ":%",)
+    ).fetchone()["n"]
+    return {"cancelled": cursor.rowcount, "running": remaining_running}
+
+
+@app.post("/specialists/batch/{batch_id}/cancel")
+def cancel_specialist_batch(batch_id: str):
+    """Stop pending work in a batch without pretending in-flight provider calls were interrupted."""
+    c = db()
+    try:
+        total = c.execute(
+            "SELECT COUNT(*) AS n FROM jobs WHERE title LIKE ?",
+            ("specialist-batch:" + batch_id + ":%",)
+        ).fetchone()["n"]
+        if not total:
+            raise HTTPException(404, "Batch not found")
+        result = _cancel_pending_specialist_batch_jobs(c, batch_id)
+        c.commit()
+        return {"batch_id": batch_id, **result,
+                "note": "Prepared and queued jobs were cancelled. Already-running model calls cannot be interrupted by this endpoint."}
+    finally:
+        c.close()
+
+
 @app.post("/specialists/batch/{batch_id}/start")
 def start_specialist_batch(batch_id: str, request: SpecialistBatchStart = SpecialistBatchStart()):
     """Explicitly activate a prepared batch; only then may the worker call the model provider."""
