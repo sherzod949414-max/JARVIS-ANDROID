@@ -4,7 +4,7 @@ import unittest
 
 from pydantic import ValidationError
 from main import (SpecialistBatchPrepare, SpecialistBatchStart,
-                  _activate_specialist_batch_jobs)
+                  _activate_specialist_batch_jobs, _cancel_pending_specialist_batch_jobs)
 
 
 class SpecialistBatchQueueTests(unittest.TestCase):
@@ -52,6 +52,30 @@ class SpecialistBatchQueueTests(unittest.TestCase):
         self.assertTrue(json.loads(first["plan"])["activated"])
         self.assertEqual(second["status"], "prepared")
         self.assertFalse(json.loads(second["plan"])["activated"])
+        connection.close()
+
+    def test_cancel_stops_only_prepared_and_queued_jobs(self):
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        connection.execute(
+            "CREATE TABLE jobs(id INTEGER PRIMARY KEY, created REAL, updated REAL, title TEXT, status TEXT, plan TEXT, result TEXT)"
+        )
+        connection.executemany(
+            "INSERT INTO jobs(title,status,plan) VALUES(?,?,?)",
+            [
+                ("specialist-batch:batch-1:p1", "prepared", "{}"),
+                ("specialist-batch:batch-1:p2", "queued", "{}"),
+                ("specialist-batch:batch-1:p3", "running", "{}"),
+                ("specialist-batch:batch-2:p4", "queued", "{}"),
+            ],
+        )
+        result = _cancel_pending_specialist_batch_jobs(connection, "batch-1")
+        self.assertEqual(result, {"cancelled": 2, "running": 1})
+        states = connection.execute(
+            "SELECT title,status FROM jobs ORDER BY id"
+        ).fetchall()
+        self.assertEqual([row["status"] for row in states],
+                         ["cancelled", "cancelled", "running", "queued"])
         connection.close()
 
     def test_batch_prepare_requires_a_real_task(self):
