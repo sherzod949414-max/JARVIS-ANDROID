@@ -51,7 +51,7 @@ async def stop_specialist_queue_worker():
         _worker_task = None
 
 async def _specialist_queue_worker():
-    """Drain one specialist job at a time to respect shared-provider rate limits."""
+    """Drain bounded job slices; the shared provider semaphore serializes upstream calls."""
     while True:
         try:
             claimed = []
@@ -1245,7 +1245,7 @@ def prepare_specialist_batch(request: SpecialistBatchPrepare):
         c.commit()
         return {"batch_id":batch_id,"prepared":len(rows),"queued":0,"catalog_total":count_100k_profiles(),
                 "catalog_offset":request.offset,"status":"prepared","batch_key":request.batch_key,
-                "ai_calls_made":0,"max_parallel_calls":SPECIALIST_WORKER_CONCURRENCY,"note":"Prepared only: no AI calls are made until the explicit /start endpoint activates this batch. Profiles share the configured model provider; they are not independent model instances. Provider quotas and costs apply after activation."}
+                "ai_calls_made":0,"max_parallel_calls":1,"max_in_flight_jobs":SPECIALIST_WORKER_CONCURRENCY,"note":"Prepared only: no AI calls are made until the explicit /start endpoint activates this batch. Profiles share the configured model provider; they are not independent model instances. Provider quotas and costs apply after activation."}
     finally:
         c.close()
 
@@ -1387,7 +1387,7 @@ def start_specialist_batch(batch_id: str, request: SpecialistBatchStart = Specia
             raise HTTPException(409, "No prepared jobs remain in this batch")
         c.commit()
         return {"batch_id":batch_id,"accepted":True,"queued":queued,
-                "worker":"automatic queue consumer","max_parallel_calls":SPECIALIST_WORKER_CONCURRENCY,
+                "worker":"automatic queue consumer","max_parallel_calls":1,"max_in_flight_jobs":SPECIALIST_WORKER_CONCURRENCY,
                 "note":"Batch explicitly activated. The worker may now call the configured AI provider; provider quotas and costs apply."}
     finally:
         c.close()
