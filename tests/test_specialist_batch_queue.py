@@ -1,10 +1,59 @@
+import json
+import sqlite3
 import unittest
 
 from pydantic import ValidationError
-from main import SpecialistBatchPrepare, SpecialistBatchStart
+from main import (SpecialistBatchPrepare, SpecialistBatchStart,
+                  _activate_specialist_batch_jobs)
 
 
 class SpecialistBatchQueueTests(unittest.TestCase):
+
+    def test_prepared_jobs_are_not_activated_automatically(self):
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        connection.execute(
+            "CREATE TABLE jobs(id INTEGER PRIMARY KEY, created REAL, updated REAL, title TEXT, status TEXT, plan TEXT, result TEXT)"
+        )
+        connection.execute(
+            "INSERT INTO jobs(title,status,plan) VALUES(?,?,?)",
+            ("specialist-batch:batch-1:profile-1", "prepared",
+             json.dumps({"batch_id": "batch-1", "activated": False}))
+        )
+        self.assertEqual(
+            connection.execute("SELECT status FROM jobs").fetchone()["status"],
+            "prepared",
+        )
+        connection.close()
+
+    def test_explicit_activation_marks_only_the_requested_batch(self):
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        connection.execute(
+            "CREATE TABLE jobs(id INTEGER PRIMARY KEY, created REAL, updated REAL, title TEXT, status TEXT, plan TEXT, result TEXT)"
+        )
+        connection.executemany(
+            "INSERT INTO jobs(title,status,plan) VALUES(?,?,?)",
+            [
+                ("specialist-batch:batch-1:profile-1", "prepared",
+                 json.dumps({"batch_id": "batch-1", "activated": False})),
+                ("specialist-batch:batch-2:profile-2", "prepared",
+                 json.dumps({"batch_id": "batch-2", "activated": False})),
+            ],
+        )
+        self.assertEqual(_activate_specialist_batch_jobs(connection, "batch-1"), 1)
+        first = connection.execute(
+            "SELECT status,plan FROM jobs WHERE title LIKE 'specialist-batch:batch-1:%'"
+        ).fetchone()
+        second = connection.execute(
+            "SELECT status,plan FROM jobs WHERE title LIKE 'specialist-batch:batch-2:%'"
+        ).fetchone()
+        self.assertEqual(first["status"], "queued")
+        self.assertTrue(json.loads(first["plan"])["activated"])
+        self.assertEqual(second["status"], "prepared")
+        self.assertFalse(json.loads(second["plan"])["activated"])
+        connection.close()
+
     def test_batch_prepare_requires_a_real_task(self):
         request = SpecialistBatchPrepare(task="Audit the OMNIA specialist catalogue")
         self.assertIn("OMNIA", request.task)
