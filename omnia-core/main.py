@@ -58,7 +58,7 @@ async def _specialist_queue_worker():
             c = db()
             try:
                 rows = c.execute(
-                    "SELECT id,plan FROM jobs WHERE title LIKE 'specialist-batch:%' AND status='queued' AND updated<=? ORDER BY id LIMIT ?",
+                    "SELECT id,plan FROM jobs WHERE title LIKE 'specialist-batch:%' AND status='queued' AND plan LIKE '%\"activated\":true%' AND updated<=? ORDER BY id LIMIT ?",
                     (time.time() - 15, SPECIALIST_WORKER_CONCURRENCY)
                 ).fetchall()
                 if rows:
@@ -1224,7 +1224,7 @@ def prepare_specialist_batch(request: SpecialistBatchPrepare):
                         "catalog_total":count_100k_profiles(),"status":"already_created",
                         "batch_key":request.batch_key,"ai_calls_made":0}
         active = c.execute(
-            "SELECT id FROM jobs WHERE status IN ('queued','running') AND title LIKE 'specialist-batch:%' LIMIT 1"
+            "SELECT id FROM jobs WHERE status IN ('prepared','queued','running') AND title LIKE 'specialist-batch:%' LIMIT 1"
         ).fetchone()
         if active:
             raise HTTPException(409, "A specialist batch is already queued")
@@ -1234,7 +1234,7 @@ def prepare_specialist_batch(request: SpecialistBatchPrepare):
             page_size = min(500, request.offset + request.limit - page_offset)
             selected.extend(list_100k_profiles(offset=page_offset, limit=page_size)["profiles"])
         rows = [(now, now, "specialist-batch:" + batch_id + ":" + p["id"],
-                 "queued", json.dumps({"batch_id":batch_id,"batch_key":request.batch_key,
+                 "prepared", json.dumps({"batch_id":batch_id,"batch_key":request.batch_key,"activated":False,
                  "specialist_id":p["specialist_id"],"profile_id":p["id"],
                  "profile_name":p["name"],"capability":p["capability"],
                  "catalog_offset":request.offset,"task":task},
@@ -1243,9 +1243,9 @@ def prepare_specialist_batch(request: SpecialistBatchPrepare):
             "INSERT INTO jobs(created,updated,title,status,plan,result) VALUES(?,?,?,?,?,?)", rows
         )
         c.commit()
-        return {"batch_id":batch_id,"queued":len(rows),"catalog_total":count_100k_profiles(),
-                "catalog_offset":request.offset,"status":"queued","batch_key":request.batch_key,
-                "ai_calls_made":0,"max_parallel_calls":SPECIALIST_WORKER_CONCURRENCY,"note":"1000 virtual specialist profiles are queued as jobs and executed through the shared configured model provider; they are not 1000 independent model instances. Concurrency is bounded by SPECIALIST_WORKER_CONCURRENCY (1-10). Provider quotas and costs apply."}
+        return {"batch_id":batch_id,"prepared":len(rows),"queued":0,"catalog_total":count_100k_profiles(),
+                "catalog_offset":request.offset,"status":"prepared","batch_key":request.batch_key,
+                "ai_calls_made":0,"max_parallel_calls":SPECIALIST_WORKER_CONCURRENCY,"note":"Prepared only: no AI calls are made until the explicit /start endpoint activates this batch. Profiles share the configured model provider; they are not independent model instances. Provider quotas and costs apply after activation."}
     finally:
         c.close()
 
@@ -1288,7 +1288,7 @@ def specialist_batch_status(batch_id: str):
             raise HTTPException(404, "Batch not found")
         return {"batch_id":batch_id,"total":total,"by_status":counts,
                 "completed":counts.get("completed",0),"failed":counts.get("failed",0),
-                "queued":counts.get("queued",0)}
+                "prepared":counts.get("prepared",0),"queued":counts.get("queued",0)}
     finally:
         c.close()
 
@@ -1353,26 +1353,42 @@ async def _run_specialist_batch_jobs(batch_id: str, job_rows: list):
 
     await asyncio.gather(*(run_one(row) for row in job_rows))
 
+def _activate_specialist_batch_jobs(connection, batch_id: str) -> int:
+    """Explicitly authorize queued model work for one prepared batch."""
+    rows = connection.execute(
+        "SELECT id,plan FROM jobs WHERE title LIKE ? AND status IN ('prepared','queued')",
+        ("specialist-batch:" + batch_id + ":%",)
+    ).fetchall()
+    activated = 0
+    for row in rows:
+        payload = json.loads(row["plan"])
+        payload["activated"] = True
+        connection.execute(
+            "UPDATE jobs SET status='queued', updated=?, plan=? WHERE id=? AND status IN ('prepared','queued')",
+            (time.time(), json.dumps(payload, ensure_ascii=False, separators=(",",":")), row["id"])
+        )
+        activated += 1
+    return activated
+
+
 @app.post("/specialists/batch/{batch_id}/start")
 def start_specialist_batch(batch_id: str, request: SpecialistBatchStart = SpecialistBatchStart()):
-    """Wake the persistent-in-process queue consumer; it drains the whole batch in bounded slices."""
+    """Explicitly activate a prepared batch; only then may the worker call the model provider."""
     c = db()
     try:
-        queued = c.execute(
-            "SELECT COUNT(*) AS n FROM jobs WHERE title LIKE ? AND status='queued'",
-            ("specialist-batch:" + batch_id + ":%",)
-        ).fetchone()["n"]
         total = c.execute(
             "SELECT COUNT(*) AS n FROM jobs WHERE title LIKE ?",
             ("specialist-batch:" + batch_id + ":%",)
         ).fetchone()["n"]
         if not total:
             raise HTTPException(404, "Batch not found")
+        queued = _activate_specialist_batch_jobs(c, batch_id)
         if not queued:
-            raise HTTPException(409, "No queued jobs remain in this batch")
+            raise HTTPException(409, "No prepared jobs remain in this batch")
+        c.commit()
         return {"batch_id":batch_id,"accepted":True,"queued":queued,
                 "worker":"automatic queue consumer","max_parallel_calls":SPECIALIST_WORKER_CONCURRENCY,
-                "note":"The worker continuously drains queued jobs with bounded concurrency. Monitor GET /specialists/batch/{batch_id}; provider quotas and costs apply."}
+                "note":"Batch explicitly activated. The worker may now call the configured AI provider; provider quotas and costs apply."}
     finally:
         c.close()
 
