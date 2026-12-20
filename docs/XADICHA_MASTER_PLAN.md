@@ -9,6 +9,18 @@ XADICHA is a safety-first, Uzbek-first AI operating and business-assistance ecos
 - 100,000+ business activity categories and sub-specialties in a taxonomy.
 - Real concurrent execution is limited by available compute, model-provider quotas, rate limits, and budget. Never report virtual profiles as active workers.
 
+## Free-first model strategy
+- Default to local inference using open-weight models through a replaceable runtime such as llama.cpp or Ollama; do not require a paid hosted model API.
+- Keep the model runtime behind a provider-neutral adapter so models can be replaced without rewriting orchestration, tools, memory, or Android clients.
+- Select models by measured hardware fit (RAM/VRAM, quantization, context length, tokens/sec), license, reliability, tool-calling support, and Uzbek-language evaluation—not by parameter count or marketing claims alone.
+- Use a strong general model for planning and synthesis, and smaller specialist models for classification, extraction, translation, and routine tasks where benchmarks show acceptable quality.
+- Build an Uzbek evaluation set covering Latin/Cyrillic, spelling variation, speech transcription, reasoning, code, document understanding, and safety. Track accuracy, hallucinations, latency, memory use, and task completion.
+- Route each task to the smallest model that meets its quality threshold; escalate to a larger local model when confidence or validation is insufficient.
+- Support CPU-only operation as a fallback, while clearly reporting slower performance. GPU acceleration is optional and must not be assumed.
+- Cache reusable results, batch compatible work, cap context and concurrency, and expose resource limits to avoid exhausting the user's device.
+- No hidden downloads, paid endpoints, or model/API calls that incur charges. Model downloads require storage/network availability and must respect each model's license.
+- Never describe a model as the "best" universally. Publish reproducible benchmark results for the actual target device and Uzbek workloads before selecting a default.
+
 ## Core platform
 1. Central orchestrator: task intake, decomposition, routing, prioritization, retries, deadlines, and result validation.
 2. Agent registry: versioned skills, permissions, tool allowlists, health, and ownership.
