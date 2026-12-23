@@ -18,7 +18,8 @@ DB = os.getenv("OMNIA_DB", "omnia_memory.sqlite3")
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.openai.com/v1")
 AI_API_KEY = os.getenv("AI_API_KEY", "")
 AI_MODEL = os.getenv("AI_MODEL", "gpt-4.1")
-APP_VERSION = "0.9.0"
+APP_VERSION = "0.10.0"
+SPECIALIST_WORKER_CONCURRENCY = max(1, min(10, int(os.getenv("SPECIALIST_WORKER_CONCURRENCY", "3"))))
 
 app = FastAPI(title="OMNIA Unlimited Agent Core", version=APP_VERSION)
 
@@ -50,15 +51,15 @@ async def stop_specialist_queue_worker():
         _worker_task = None
 
 async def _specialist_queue_worker():
-    """Drain one specialist job at a time to respect shared-provider rate limits."""
+    """Drain bounded job slices; the shared provider semaphore serializes upstream calls."""
     while True:
         try:
             claimed = []
             c = db()
             try:
                 rows = c.execute(
-                    "SELECT id,plan FROM jobs WHERE title LIKE 'specialist-batch:%' AND status='queued' AND updated<=? ORDER BY id LIMIT 1",
-                    (time.time() - 15,)
+                    "SELECT id,plan FROM jobs WHERE title LIKE 'specialist-batch:%' AND status='queued' AND plan LIKE '%\"activated\":true%' AND updated<=? ORDER BY id LIMIT ?",
+                    (time.time() - 15, SPECIALIST_WORKER_CONCURRENCY)
                 ).fetchall()
                 if rows:
                     ids = [row["id"] for row in rows]
@@ -1194,7 +1195,7 @@ async def run_one_specialist(agent_id: str, request: AgentRunRequest):
 class SpecialistBatchPrepare(BaseModel):
     task: str = Field(min_length=5, max_length=12000)
     limit: int = Field(default=1000, ge=1, le=1000)
-    offset: int = Field(default=0, ge=0, le=10000)
+    offset: int = Field(default=0, ge=0, le=100000)
     batch_key: Optional[str] = Field(default=None, min_length=1, max_length=80)
 
 @app.post("/specialists/batch/prepare")
@@ -1204,8 +1205,8 @@ def prepare_specialist_batch(request: SpecialistBatchPrepare):
     safety = core_security_check(task)
     if safety["decision"] == "blocked":
         raise HTTPException(403, "Task blocked by OMNIA Security Guardian")
-    if request.offset + request.limit > len(SPECIALISTS):
-        raise HTTPException(400, "Requested specialist range exceeds the catalog")
+    if request.offset + request.limit > count_100k_profiles():
+        raise HTTPException(400, "Requested agent profile range exceeds the virtual catalog")
     if request.batch_key and not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", request.batch_key):
         raise HTTPException(400, "batch_key may contain only letters, numbers, underscores and hyphens")
     now = time.time()
@@ -1220,26 +1221,31 @@ def prepare_specialist_batch(request: SpecialistBatchPrepare):
             if prior:
                 prior_plan = json.loads(prior["plan"])
                 return {"batch_id":prior_plan["batch_id"],"queued":0,
-                        "catalog_total":len(SPECIALISTS),"status":"already_created",
+                        "catalog_total":count_100k_profiles(),"status":"already_created",
                         "batch_key":request.batch_key,"ai_calls_made":0}
         active = c.execute(
-            "SELECT id FROM jobs WHERE status IN ('queued','running') AND title LIKE 'specialist-batch:%' LIMIT 1"
+            "SELECT id FROM jobs WHERE status IN ('prepared','queued','running') AND title LIKE 'specialist-batch:%' LIMIT 1"
         ).fetchone()
         if active:
             raise HTTPException(409, "A specialist batch is already queued")
         batch_id = str(int(now * 1000))
-        selected = SPECIALISTS[request.offset:request.offset + request.limit]
+        selected = []
+        for page_offset in range(request.offset, request.offset + request.limit, 500):
+            page_size = min(500, request.offset + request.limit - page_offset)
+            selected.extend(list_100k_profiles(offset=page_offset, limit=page_size)["profiles"])
         rows = [(now, now, "specialist-batch:" + batch_id + ":" + p["id"],
-                 "queued", json.dumps({"batch_id":batch_id,"batch_key":request.batch_key,
-                 "specialist_id":p["id"],"catalog_offset":request.offset,"task":task},
+                 "prepared", json.dumps({"batch_id":batch_id,"batch_key":request.batch_key,"activated":False,
+                 "specialist_id":p["specialist_id"],"profile_id":p["id"],
+                 "profile_name":p["name"],"capability":p["capability"],
+                 "catalog_offset":request.offset,"task":task},
                  ensure_ascii=False, separators=(",",":")), "") for p in selected]
         c.executemany(
             "INSERT INTO jobs(created,updated,title,status,plan,result) VALUES(?,?,?,?,?,?)", rows
         )
         c.commit()
-        return {"batch_id":batch_id,"queued":len(rows),"catalog_total":len(SPECIALISTS),
-                "catalog_offset":request.offset,"status":"queued","batch_key":request.batch_key,
-                "ai_calls_made":0,"note":"Jobs are queued; the background worker processes them sequentially using the configured shared model provider. Provider quotas still apply."}
+        return {"batch_id":batch_id,"prepared":len(rows),"queued":0,"catalog_total":count_100k_profiles(),
+                "catalog_offset":request.offset,"status":"prepared","batch_key":request.batch_key,
+                "ai_calls_made":0,"max_parallel_calls":1,"max_in_flight_jobs":SPECIALIST_WORKER_CONCURRENCY,"note":"Prepared only: no AI calls are made until the explicit /start endpoint activates this batch. Profiles share the configured model provider; they are not independent model instances. Provider quotas and costs apply after activation."}
     finally:
         c.close()
 
@@ -1282,7 +1288,7 @@ def specialist_batch_status(batch_id: str):
             raise HTTPException(404, "Batch not found")
         return {"batch_id":batch_id,"total":total,"by_status":counts,
                 "completed":counts.get("completed",0),"failed":counts.get("failed",0),
-                "queued":counts.get("queued",0)}
+                "prepared":counts.get("prepared",0),"queued":counts.get("queued",0)}
     finally:
         c.close()
 
@@ -1290,9 +1296,9 @@ class SpecialistBatchStart(BaseModel):
     max_jobs: int = Field(default=12, ge=1, le=12)
 
 async def _run_specialist_batch_jobs(batch_id: str, job_rows: list):
-    """Execute queued specialist jobs one at a time to reduce provider rate-limit failures."""
+    """Execute a bounded slice of queued specialist jobs through the shared provider."""
     profiles = {p["id"]:p for p in SPECIALISTS}
-    semaphore = asyncio.Semaphore(1)
+    semaphore = asyncio.Semaphore(SPECIALIST_WORKER_CONCURRENCY)
 
     async def run_one(row):
         job_id = row["id"]
@@ -1307,6 +1313,8 @@ async def _run_specialist_batch_jobs(batch_id: str, job_rows: list):
                 answer = await model([
                     {"role":"system","content":SYSTEM+"\nYou are OMNIA specialist "+profile["name"]+
                      ". Domain: "+profile["domain"]+". Role: "+profile["role"]+
+                     ". Capability focus: "+str(payload.get("capability", "general specialist work"))+
+                     ". Profile: "+str(payload.get("profile_name", profile["name"]))+
                      ". Complete the assigned task directly. State uncertainty. Do not claim external actions."},
                     {"role":"user","content":task}
                 ])
@@ -1345,26 +1353,74 @@ async def _run_specialist_batch_jobs(batch_id: str, job_rows: list):
 
     await asyncio.gather(*(run_one(row) for row in job_rows))
 
-@app.post("/specialists/batch/{batch_id}/start")
-def start_specialist_batch(batch_id: str, request: SpecialistBatchStart = SpecialistBatchStart()):
-    """Wake the persistent-in-process queue consumer; it drains the whole batch in bounded slices."""
+def _activate_specialist_batch_jobs(connection, batch_id: str) -> int:
+    """Explicitly authorize queued model work for one prepared batch."""
+    rows = connection.execute(
+        "SELECT id,plan FROM jobs WHERE title LIKE ? AND status IN ('prepared','queued')",
+        ("specialist-batch:" + batch_id + ":%",)
+    ).fetchall()
+    activated = 0
+    for row in rows:
+        payload = json.loads(row["plan"])
+        payload["activated"] = True
+        connection.execute(
+            "UPDATE jobs SET status='queued', updated=?, plan=? WHERE id=? AND status IN ('prepared','queued')",
+            (time.time(), json.dumps(payload, ensure_ascii=False, separators=(",",":")), row["id"])
+        )
+        activated += 1
+    return activated
+
+
+def _cancel_pending_specialist_batch_jobs(connection, batch_id: str) -> dict:
+    """Cancel only jobs that have not started; running provider calls are left untouched."""
+    cursor = connection.execute(
+        "UPDATE jobs SET status='cancelled', updated=? WHERE title LIKE ? AND status IN ('prepared','queued')",
+        (time.time(), "specialist-batch:" + batch_id + ":%")
+    )
+    remaining_running = connection.execute(
+        "SELECT COUNT(*) AS n FROM jobs WHERE title LIKE ? AND status='running'",
+        ("specialist-batch:" + batch_id + ":%",)
+    ).fetchone()["n"]
+    return {"cancelled": cursor.rowcount, "running": remaining_running}
+
+
+@app.post("/specialists/batch/{batch_id}/cancel")
+def cancel_specialist_batch(batch_id: str):
+    """Stop pending work in a batch without pretending in-flight provider calls were interrupted."""
     c = db()
     try:
-        queued = c.execute(
-            "SELECT COUNT(*) AS n FROM jobs WHERE title LIKE ? AND status='queued'",
-            ("specialist-batch:" + batch_id + ":%",)
-        ).fetchone()["n"]
         total = c.execute(
             "SELECT COUNT(*) AS n FROM jobs WHERE title LIKE ?",
             ("specialist-batch:" + batch_id + ":%",)
         ).fetchone()["n"]
         if not total:
             raise HTTPException(404, "Batch not found")
+        result = _cancel_pending_specialist_batch_jobs(c, batch_id)
+        c.commit()
+        return {"batch_id": batch_id, **result,
+                "note": "Prepared and queued jobs were cancelled. Already-running model calls cannot be interrupted by this endpoint."}
+    finally:
+        c.close()
+
+
+@app.post("/specialists/batch/{batch_id}/start")
+def start_specialist_batch(batch_id: str, request: SpecialistBatchStart = SpecialistBatchStart()):
+    """Explicitly activate a prepared batch; only then may the worker call the model provider."""
+    c = db()
+    try:
+        total = c.execute(
+            "SELECT COUNT(*) AS n FROM jobs WHERE title LIKE ?",
+            ("specialist-batch:" + batch_id + ":%",)
+        ).fetchone()["n"]
+        if not total:
+            raise HTTPException(404, "Batch not found")
+        queued = _activate_specialist_batch_jobs(c, batch_id)
         if not queued:
-            raise HTTPException(409, "No queued jobs remain in this batch")
+            raise HTTPException(409, "No prepared jobs remain in this batch")
+        c.commit()
         return {"batch_id":batch_id,"accepted":True,"queued":queued,
-                "worker":"automatic queue consumer","max_parallel_calls":1,
-                "note":"The worker continuously drains queued jobs. Monitor GET /specialists/batch/{batch_id}; provider quotas apply."}
+                "worker":"automatic queue consumer","max_parallel_calls":1,"max_in_flight_jobs":SPECIALIST_WORKER_CONCURRENCY,
+                "note":"Batch explicitly activated. The worker may now call the configured AI provider; provider quotas and costs apply."}
     finally:
         c.close()
 
