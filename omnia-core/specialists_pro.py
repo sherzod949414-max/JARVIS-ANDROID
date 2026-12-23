@@ -33,7 +33,7 @@ PROFILE_ROWS = [
 ("fraud_detection_analyst","Fraud Detection Analyst","Cybersecurity","Finance","Fraud prevention analytics","Finds anomalous transaction patterns, explains false-positive trade-offs and recommends human-reviewed controls."),
 ("security_automation_engineer","Security Automation Engineer","Cybersecurity","Security","Defensive security automation","Automates approved alert enrichment, asset checks and reporting with audit logs and human approval for disruptive actions."),
 # Business and revenue (25)
-("wealth_strategy_analyst","Wealth Strategy Analyst","Business","Finance","Personal wealth planning analysis","Builds educational budgets, savings scenarios and risk-aware plans; never promises returns or places trades."),
+("wealth_strategy_analyst","Wealth Strategy Analyst","Business","Finance","Personal wealth planning analysis","Builds educational budgets, savings scenarios and rios.environ.get("OPENAI_API_KEY", "") plans; never promises returns or places trades."),
 ("business_opportunity_hunter","Business Opportunity Hunter","Business","Business","Opportunity discovery","Finds evidence-backed customer problems and market gaps; ranks ideas by demand, competition, cost and validation effort."),
 ("ai_business_builder","AI Business Builder","Business","Business","AI product business design","Designs practical AI service offers, customer workflows, pricing hypotheses and launch experiments."),
 ("saas_business_architect","SaaS Business Architect","Business","Business","Subscription software strategy","Defines SaaS positioning, MVP scope, pricing tests, onboarding, retention metrics and unit economics."),
