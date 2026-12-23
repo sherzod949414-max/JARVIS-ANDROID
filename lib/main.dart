@@ -2,128 +2,125 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-void main() => runApp(const MaterialApp(debugShowCheckedModeBanner: false, home: XadichaApp()));
+const endpoint = String.fromEnvironment('OMNIA_CHAT_URL',
+    defaultValue: 'https://omnia-core.onrender.com/chat');
 
-class XadichaApp extends StatefulWidget {
+void main() => runApp(const XadichaApp());
+
+class XadichaApp extends StatelessWidget {
   const XadichaApp({super.key});
   @override
-  State<XadichaApp> createState() => _XadichaAppState();
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'XADICHA AI', debugShowCheckedModeBanner: false,
+    theme: ThemeData.dark().copyWith(
+      scaffoldBackgroundColor: const Color(0xFF09070E),
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8B5CF6), brightness: Brightness.dark)),
+    home: const ChatPage());
 }
 
-class _XadichaAppState extends State<XadichaApp> {
-  final TextEditingController _msgCtrl = TextEditingController();
-  final List<Map<String, String>> _chat = [
-    {'role': 'ai', 'text': 'Salom! Men XADICHA AI — serversiz, telefoningizda ishlaydigan shaxsiy yordamchingizman. Yuqoridagi ⚙️ tugmasini bosib gsk_ kalitingizni kiriting.'}
-  ];
-  String _apiKey = '';
-  bool _loading = false;
+class ChatPage extends StatefulWidget {
+  const ChatPage({super.key});
+  @override
+  State<ChatPage> createState() => _ChatPageState();
+}
 
-  Future<void> _sendMessage() async {
-    final text = _msgCtrl.text.trim();
-    if (text.isEmpty) return;
-    if (_apiKey.isEmpty) { _openSettings(); return; }
-    setState(() { _chat.add({'role': 'user', 'text': text}); _msgCtrl.clear(); _loading = true; });
+class _ChatPageState extends State<ChatPage> {
+  final input = TextEditingController();
+  final scroll = ScrollController();
+  final messages = <Map<String, String>>[
+    {'role':'ai','text':'Assalomu alaykum! Men XADICHA AI. Savolingizni yozing.'}
+  ];
+  bool busy = false, remember = false;
+  String agent = 'general';
+
+  Future<void> send() async {
+    final prompt = input.text.trim();
+    if (prompt.isEmpty || busy) return;
+    setState(() { messages.add({'role':'user','text':prompt}); input.clear(); busy=true; });
+    down();
     try {
-      final res = await http.post(
-        Uri.parse('https://groq.com'),
-        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $_apiKey'},
-        body: jsonEncode({
-          'model': 'llama-3.3-70b-versatile',
-          'messages': [
-            {'role': 'system', 'content': 'Sen XADICHA AI — foydalanuvchining eng aqlli, o\'zbek tilida aniq va qisqa javob beruvchi shaxsiy yordamchisisiz.'},
-            {'role': 'user', 'content': text}
-          ]
-        }),
-      );
+      final res = await http.post(Uri.parse(endpoint),
+        headers: const {'Content-Type':'application/json'},
+        body: jsonEncode({'message':prompt,'agent':agent,'remember':remember,'module_ids':<String>[]}))
+        .timeout(const Duration(seconds:100));
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw Exception('Server HTTP ' + res.statusCode.toString());
+      }
       final data = jsonDecode(utf8.decode(res.bodyBytes));
-      final reply = data['choices']?[0]?['message']?['content'] ?? 'Xatolik: ${res.body}';
-      setState(() => _chat.add({'role': 'ai', 'text': reply}));
+      if (data is! Map || data['answer'] is! String) {
+        throw const FormatException('Server javobi noto‘g‘ri formatda.');
+      }
+      if (!mounted) return;
+      setState(() => messages.add({'role':'ai','text':data['answer'] as String}));
     } catch (e) {
-      setState(() => _chat.add({'role': 'ai', 'text': 'Aloqa xatosi: $e'}));
+      if (!mounted) return;
+      setState(() => messages.add({'role':'ai','text':'Ulanish xatosi: ' + e.toString()}));
     } finally {
-      setState(() => _loading = false);
+      if (mounted) { setState(() => busy=false); down(); }
     }
   }
 
-  void _openSettings() {
-    final keyCtrl = TextEditingController(text: _apiKey);
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF161324),
-        title: const Text('XADICHA API Kalit', style: TextStyle(color: Colors.white)),
-        content: TextField(
-          controller: keyCtrl,
-          style: const TextStyle(color: Colors.white),
-          decoration: const InputDecoration(hintText: 'gsk_... kalitni joylashtiring', hintStyle: TextStyle(color: Colors.grey)),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('BEKOR QILISH')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF8B5CF6)),
-            onPressed: () { setState(() => _apiKey = keyCtrl.text.trim()); Navigator.pop(context); },
-            child: const Text('SAQLASH', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
+  void down() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (scroll.hasClients) scroll.animateTo(scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds:200), curve: Curves.easeOut);
+    });
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF09070E),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF13101C),
-        title: const Text('XADICHA AI', style: TextStyle(color: Color(0xFFE2E8F0), fontWeight: FontWeight.bold)),
-        actions: [IconButton(icon: const Icon(Icons.settings, color: Color(0xFFC084FC)), onPressed: _openSettings)],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: _chat.length,
-              itemBuilder: (_, i) {
-                final isUser = _chat[i]['role'] == 'user';
-                return Align(
-                  alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(color: isUser ? const Color(0xFF7C3AED) : const Color(0xFF1E1B2E), borderRadius: BorderRadius.circular(14)),
-                    child: Text(_chat[i]['text']!, style: const TextStyle(color: Colors.white, fontSize: 15)),
-                  ),
-                );
-              },
-            ),
-          ),
-          if (_loading) const LinearProgressIndicator(color: Color(0xFF8B5CF6)),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _msgCtrl,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: 'Savolingizni yozing...',
-                      hintStyle: const TextStyle(color: Colors.grey),
-                      filled: true,
-                      fillColor: const Color(0xFF13101C),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                    ),
-                    onSubmitted: (_) => _sendMessage(),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                CircleAvatar(backgroundColor: const Color(0xFF8B5CF6), child: IconButton(icon: const Icon(Icons.send, color: Colors.white), onPressed: _sendMessage)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  void dispose() { input.dispose(); scroll.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(backgroundColor: const Color(0xFF13101C),
+      title: const Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
+        Text('XADICHA AI',style:TextStyle(fontWeight:FontWeight.bold)),
+        Text('OMNIA shaxsiy yordamchi',style:TextStyle(fontSize:11,color:Colors.white60))]),
+      actions:[IconButton(onPressed: settings, icon:const Icon(Icons.tune,color:Color(0xFFC084FC)))]),
+    body:Column(children:[
+      Expanded(child:ListView.builder(controller:scroll,padding:const EdgeInsets.all(14),
+        itemCount:messages.length,itemBuilder:(context,i){
+          final user=messages[i]['role']=='user';
+          return Align(alignment:user?Alignment.centerRight:Alignment.centerLeft,
+            child:Container(constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.86),
+              margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(14),
+              decoration:BoxDecoration(color:user?const Color(0xFF6D28D9):const Color(0xFF1E1B2E),
+                borderRadius:BorderRadius.circular(16)),
+              child:SelectableText(messages[i]['text']!,style:const TextStyle(color:Colors.white,height:1.4))));
+        })),
+      if(busy) const LinearProgressIndicator(color:Color(0xFFC084FC)),
+      SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[
+        Expanded(child:TextField(controller:input,minLines:1,maxLines:5,
+          textInputAction:TextInputAction.send,onSubmitted:(_)=>send(),
+          decoration:InputDecoration(hintText:'Savolingizni yozing…',filled:true,
+            fillColor:const Color(0xFF171321),
+            border:OutlineInputBorder(borderRadius:BorderRadius.circular(24))))),
+        const SizedBox(width:8),
+        CircleAvatar(backgroundColor:const Color(0xFF8B5CF6),
+          child:IconButton(onPressed:busy?null:send,icon:const Icon(Icons.send,color:Colors.white)))
+      ])))
+    ]));
+
+  void settings() => showModalBottomSheet<void>(context:context,
+    backgroundColor:const Color(0xFF171321),
+    builder:(context)=>StatefulBuilder(builder:(context,refresh)=>SafeArea(
+      child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,
+        crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('XADICHA sozlamalari',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+          const SizedBox(height:12),const Text('Mutaxassis yo‘nalishi'),
+          DropdownButton<String>(value:agent,isExpanded:true,
+            items:const [
+              DropdownMenuItem(value:'general',child:Text('Umumiy yordamchi')),
+              DropdownMenuItem(value:'research',child:Text('Tadqiqotchi')),
+              DropdownMenuItem(value:'planner',child:Text('Rejalashtiruvchi')),
+              DropdownMenuItem(value:'coding',child:Text('Dasturchi')),
+              DropdownMenuItem(value:'business',child:Text('Biznes tahlilchi')),
+              DropdownMenuItem(value:'finance',child:Text('Moliya tahlilchisi')),
+              DropdownMenuItem(value:'cyber',child:Text('Kiberxavfsizlik'))],
+            onChanged:(v){if(v!=null)setState(()=>agent=v);refresh((){});}),
+          SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Suhbatni server xotirasiga saqlash'),
+            value:remember,onChanged:(v){setState(()=>remember=v);refresh((){});}),
+          const Text('API kaliti ilovada saqlanmaydi; provayder kaliti serverda sozlanadi.',
+            style:TextStyle(color:Colors.white60,fontSize:12))
+        ])))));
 }
