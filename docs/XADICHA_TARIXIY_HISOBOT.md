@@ -284,3 +284,30 @@ Bu namunalar bir-biriga to‘liq integratsiya qilingan deb ko‘rsatilmaydi.
 14. Barcha ishlar bitta XADICHA Android ilovasi va yagona boshqaruv oqimida ekanini integratsion test bilan isbotlash.
 
 **Yakuniy haqiqat:** foydalanuvchining XADICHA bo‘yicha maqsadi, Android/backend poydevori, mutaxassis katalogi, orkestratsiya, xotira/qidiruv, ovoz rejimi va xavfsizlik yo‘nalishlarida muhim ishlar bajarilgan. Ammo foydalanuvchiga va’da qilingan barcha imkoniyatlar bitta yakuniy, telefonda sinovdan o‘tgan, Google AI bilan tasdiqlangan va to‘liq ishlaydigan shaxsiy yordamchiga aylangani hozircha isbotlanmagan. Shu farqni yashirmaslik — ushbu hisobotning asosiy tamoyili.
+
+
+---
+
+# 16. Qo‘shimcha chuqur tekshiruv — 2026-12-24
+
+## 16.1 GitHub PR va branch holati qayta sanaldi
+- Repozitoriy bo‘yicha qidiruv 32 ta PR qaytardi: 27 merged, 4 open, 1 closed-unmerged.
+- Ko‘rinadigan branchlar: `feature/android-universal-market-scanner`, `feature/omnia-voice-only-interface`, `feature/xadicha-1000-agent-fleet`, `feature/xadicha-master-ecosystem-plan`, `fix/provider-error-diagnostics`, `main`, `omnia/bounded-specialist-worker`, `workflows/android.yml`.
+- Branch mavjudligi undagi kod main’ga qo‘shilgan yoki release qilingan degani emas.
+
+## 16.2 Muhim maxfiylik/xavfsizlik topilmasi
+- Commit `1663156e839e76a20321bb5b0ff7722e5c48ee31` sarlavhasi “Add OpenAI API key constant”.
+- Commit diff’ida `lib/Lib.main.dart` ichiga credential/API kalitiga o‘xshash literal qiymat qo‘shilgani ko‘rindi.
+- Qayta tekshiruvda ayni fayl `main` branch’da ham mavjud va unda shu turdagi literal qiymat borligi tasdiqlandi.
+- Qiymatning haqiqiy provayder kaliti ekanini yoki hozir faol ekanini ushbu tekshiruv aniqlamadi. Shunga qaramay, uni **oshkor bo‘lgan credential sifatida ehtiyot chorasi bilan ko‘rish** kerak.
+- Amal: tegishli provayder panelida kalitni bekor qilish/rotatsiya qilish; yangi kalitni mobil ilova kodiga yoki GitHub’ga yozmaslik; server tomonda maxfiy environment variable yoki Android uchun mos xavfsiz autentifikatsiya arxitekturasidan foydalanish; Git tarixidan secret tozalash zaruratini baholash. Tarixni qayta yozishdan oldin zaxira va hamkorlar bilan kelishish kerak.
+- Hisobotda maxfiy qiymatning o‘zi ataylab keltirilmaydi.
+
+## 16.3 README va Android build konfiguratsiyasi
+- README hozir 94 deklarativ capability moduli va 3,180 rol profilini ko‘rsatadi; bu keyingi PR tarixidagi 4,980 + #28 qo‘shimcha rol bilan mos emas. Joriy sonni jonli backend endpointidan tekshirish kerak.
+- `settings.gradle.kts` loyiha nomini `OMNIA` deb belgilaydi va `:app` modulini qo‘shadi.
+- `.github/workflows/android.yml` Java 17, Android SDK 35, Gradle 8.9, `gradle assembleDebug` va `OMNIA-APK` artifact yuklash bosqichlarini belgilaydi.
+- Workflow fayli mavjudligi oxirgi build muvaffaqiyatli bo‘lganini, APK telefoningizga o‘rnatilganini yoki Samsung qurilmada ovoz sinovidan o‘tganini isbotlamaydi.
+
+## 16.4 To‘liqlik chegarasi
+Ushbu tekshiruv GitHub’da ko‘rinadigan repo, PR, branch, commit va tanlangan fayllarga asoslangan. U quyidagilarni avtomatik ravishda qamrab olmaydi: foydalanuvchining barcha eski ChatGPT suhbatlari, Termux ichidagi lokal fayllari/buyruqlari, telefonning o‘zidagi o‘rnatilgan APK va ruxsatlar, tashqi provayder hisobidagi kalit holati, Render yoki boshqa xizmatlarning joriy runtime holati. Shu sababli “butun tarixning 100% so‘zma-so‘z arxivi” deb da’vo qilinmaydi.
