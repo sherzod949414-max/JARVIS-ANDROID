@@ -46,14 +46,14 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             runOnUiThread {
                 if (!activityDestroyed) {
                     status.text = "BAND • QAYTA URINIB KO‘RING"
-                    Toast.makeText(this, "OMNIA band. Birozdan keyin qayta urinib ko‘ring.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "XADICHA band. Birozdan keyin qayta urinib ko‘ring.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
     }
-    private val navy = Color.rgb(16, 23, 38)
-    private val panel = Color.rgb(27, 38, 57)
-    private val cyan = Color.rgb(74, 220, 235)
+    private val navy = Color.rgb(9, 8, 18)
+    private val panel = Color.rgb(25, 19, 39)
+    private val cyan = Color.rgb(196, 160, 255)
     private val white = Color.rgb(238, 245, 255)
     private var lightTheme = false
     private lateinit var rootLayout: LinearLayout
@@ -109,7 +109,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         buildUi()
         checkServerStatus()
-        addMessage("OMNIA", "Salom! Men OMNIA — shaxsiy AI yordamchingizman. Istalgan mavzuda savol yozing yoki mikrofon orqali ayting. Savolingizga qarab kerakli mutaxassis yo‘nalishini avtomatik tanlayman.", false)
+        addMessage("XADICHA", "Salom! Men XADICHA — shaxsiy AI yordamchingizman. Istalgan mavzuda savol yozing yoki mikrofon orqali ayting. Savolingizga qarab kerakli mutaxassis yo‘nalishini avtomatik tanlayman.", false)
         handleWakeCommand(intent)
     }
 
@@ -123,11 +123,11 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(8), dp(14), dp(8))
-            background = roundedPanel(Color.rgb(12, 22, 43), Color.rgb(45, 80, 135), 24)
+            background = roundedPanel(Color.rgb(20, 12, 34), Color.rgb(128, 83, 190), 24)
         }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val title = TextView(this).apply {
-            text = "∞  OMNIA"
+            text = "✦  XADICHA"
             textSize = 27f
             letterSpacing = 0.06f
             setTextColor(Color.rgb(238, 246, 255))
@@ -164,7 +164,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = roundedPanel(Color.rgb(8, 20, 48), Color.rgb(0, 145, 220), 26)
+            background = roundedPanel(Color.rgb(18, 10, 34), Color.rgb(145, 91, 220), 26)
         }
         val orb = OmniaOrbView(this).apply {
             setOnClickListener { listen() }
@@ -182,7 +182,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         }
         voicePanel.addView(heroText)
         val subText = TextView(this).apply {
-            text = "OMNIA savolingizni tushunadi va kerakli mutaxassis yo‘nalishini o‘zi tanlaydi."
+            text = "XADICHA savolingizni tushunadi va kerakli mutaxassis yo‘nalishini o‘zi tanlaydi."
             textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(170, 195, 225))
@@ -202,14 +202,14 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(7), dp(5), dp(7), dp(5))
-            background = roundedPanel(Color.rgb(12, 23, 48), Color.rgb(0, 132, 196), 22)
+            background = roundedPanel(Color.rgb(20, 12, 36), Color.rgb(126, 78, 190), 22)
         }
         val mic = TextView(this).apply {
             text = "🎙"
             textSize = 22f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = roundedPanel(Color.rgb(0, 55, 110), Color.rgb(0, 205, 255), 20)
+            background = roundedPanel(Color.rgb(57, 31, 91), Color.rgb(190, 148, 255), 20)
             setOnClickListener { listen() }
             contentDescription = "Ovoz bilan savol berish"
         }
@@ -236,7 +236,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 19f
             isAllCaps = false
             setTextColor(Color.WHITE)
-            background = roundedPanel(Color.rgb(0, 125, 235), Color.rgb(0, 210, 255), 20)
+            background = roundedPanel(Color.rgb(111, 63, 180), Color.rgb(203, 174, 255), 20)
             setOnClickListener { sendMessage() }
         }
         composerLayout.addView(send, LinearLayout.LayoutParams(dp(52), dp(46)))
@@ -265,6 +265,17 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         }
         modeNav.addView(chatTab, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
         modeNav.addView(voiceTab, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+        val marketTab = TextView(this).apply {
+            text = "📈  BOZOR"
+            gravity = Gravity.CENTER
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(10), dp(11), dp(10), dp(11))
+            setTextColor(cyan)
+            background = roundedPanel(Color.rgb(28, 19, 43), Color.rgb(104, 72, 143), 18)
+            setOnClickListener { startActivity(Intent(this@OmniaActivity, UniversalTradingActivity::class.java)) }
+        }
+        modeNav.addView(marketTab, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
         root.addView(modeNav)
 
         rootLayout = root
@@ -282,14 +293,14 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         chatTab.setTextColor(if (showVoice) Color.rgb(150, 169, 190) else Color.WHITE)
         voiceTab.setTextColor(if (showVoice) Color.WHITE else Color.rgb(150, 169, 190))
         chatTab.background = roundedPanel(
-            if (showVoice) Color.rgb(23, 34, 52) else Color.rgb(0, 115, 150),
+            if (showVoice) Color.rgb(23, 34, 52) else Color.rgb(105, 61, 164),
             if (showVoice) Color.rgb(50, 70, 92) else cyan, 18)
         voiceTab.background = roundedPanel(
-            if (showVoice) Color.rgb(0, 115, 150) else Color.rgb(23, 34, 52),
+            if (showVoice) Color.rgb(105, 61, 164) else Color.rgb(23, 34, 52),
             if (showVoice) cyan else Color.rgb(50, 70, 92), 18)
         val heroTitle = if (showVoice) "OVOZLI YORDAMCHI" else "ISTALGAN MAVZUDA SAVOL BERING"
         val heroHint = if (showVoice) "Orbga teging va o‘zbek tilida gapiring. Javob ovoz chiqarib o‘qiladi."
-            else "OMNIA savolingizni tushunadi va kerakli mutaxassis yo‘nalishini o‘zi tanlaydi."
+            else "XADICHA savolingizni tushunadi va kerakli mutaxassis yo‘nalishini o‘zi tanlaydi."
         if (voicePanel.childCount >= 3) {
             (voicePanel.getChildAt(1) as? TextView)?.text = heroTitle
             (voicePanel.getChildAt(2) as? TextView)?.text = heroHint
@@ -326,7 +337,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(cyan)
-            background = roundedPanel(Color.rgb(17, 32, 57), Color.rgb(40, 86, 130), 16)
+            background = roundedPanel(Color.rgb(28, 19, 43), Color.rgb(104, 72, 143), 16)
             setOnClickListener { action() }
         }
         parent.addView(b, LinearLayout.LayoutParams(0, -1, 1f).apply {
@@ -338,26 +349,26 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         lightTheme = !lightTheme
         prefs.edit().putBoolean("light_theme", lightTheme).apply()
         applyTheme()
-        addMessage("OMNIA • DIZAYN",
+        addMessage("XADICHA • DIZAYN",
             if (lightTheme) "Yorug‘ mavzu yoqildi." else "Qorong‘i mavzu yoqildi.", false)
     }
 
     private fun applyTheme() {
         if (!::rootLayout.isInitialized || !::headerLayout.isInitialized) return
         val backgroundColor = if (lightTheme) Color.rgb(239, 244, 250) else navy
-        val headerColor = if (lightTheme) Color.rgb(255, 255, 255) else Color.rgb(17, 29, 49)
-        val cardColor = if (lightTheme) Color.rgb(255, 255, 255) else Color.rgb(20, 34, 55)
+        val headerColor = if (lightTheme) Color.rgb(255, 255, 255) else Color.rgb(20, 13, 31)
+        val cardColor = if (lightTheme) Color.rgb(255, 255, 255) else Color.rgb(26, 18, 39)
         val textColor = if (lightTheme) Color.rgb(25, 42, 62) else white
         val accentColor = if (lightTheme) Color.rgb(0, 119, 145) else cyan
         rootLayout.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
             if (lightTheme) intArrayOf(Color.rgb(248, 250, 253), backgroundColor)
-            else intArrayOf(Color.rgb(12, 19, 34), Color.rgb(25, 39, 59))
+            else intArrayOf(Color.rgb(7, 6, 14), Color.rgb(34, 22, 51))
         )
         headerLayout.background = android.graphics.drawable.GradientDrawable().apply {
             setColor(headerColor)
             cornerRadius = dp(26).toFloat()
-            setStroke(dp(1), if (lightTheme) Color.rgb(205, 218, 231) else Color.rgb(45, 75, 100))
+            setStroke(dp(1), if (lightTheme) Color.rgb(205, 218, 231) else Color.rgb(105, 76, 139))
         }
         fun recolor(view: View) {
             when (view) {
@@ -368,7 +379,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                         setColor(if (isSend) accentColor else cardColor)
                         cornerRadius = dp(if (isSend) 16 else 18).toFloat()
                         setStroke(dp(1), if (isSend) accentColor else
-                            if (lightTheme) Color.rgb(210, 222, 234) else Color.rgb(48, 77, 101))
+                            if (lightTheme) Color.rgb(210, 222, 234) else Color.rgb(87, 62, 116))
                     }
                 }
                 is EditText -> {
@@ -394,7 +405,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             card.background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(cardColor)
                 cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), if (lightTheme) Color.rgb(220, 229, 238) else Color.rgb(39, 61, 84))
+                setStroke(dp(1), if (lightTheme) Color.rgb(220, 229, 238) else Color.rgb(66, 48, 91))
             }
             for (j in 0 until card.childCount) {
                 val label = card.getChildAt(j) as? TextView ?: continue
@@ -414,9 +425,9 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             minHeight = dp(48)
             setPadding(dp(8), dp(5), dp(8), dp(5))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(if (lightTheme) Color.WHITE else Color.rgb(20, 34, 55))
+                setColor(if (lightTheme) Color.WHITE else Color.rgb(26, 18, 39))
                 cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), if (lightTheme) Color.rgb(210, 222, 234) else Color.rgb(48, 77, 101))
+                setStroke(dp(1), if (lightTheme) Color.rgb(210, 222, 234) else Color.rgb(87, 62, 116))
             }
             setOnClickListener { action() }
         }
@@ -426,6 +437,10 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun addMessage(who: String, text: String, user: Boolean) {
+        val bismillah = "Bismillahir rohmanir rohiym"
+        val displayText = if (!user && !text.trimStart().startsWith(bismillah, ignoreCase = true)) {
+            "$bismillah\\n\\n$text"
+        } else text
         runOnUiThread {
             if (activityDestroyed) return@runOnUiThread
             val card = LinearLayout(this).apply {
@@ -437,7 +452,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                 this.text = who; textSize = 11f; setTextColor(cyan); typeface = Typeface.DEFAULT_BOLD
             }
             val body = TextView(this).apply {
-                this.text = text; textSize = 15f; setTextColor(white); setPadding(0, 5, 0, 0)
+                this.text = displayText; textSize = 15f; setTextColor(white); setPadding(0, 5, 0, 0)
             }
             card.addView(label); card.addView(body)
             val lp = LinearLayout.LayoutParams(-1, -2); lp.setMargins(0, 5, 0, 8)
@@ -458,7 +473,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun openSpecialists() {
         if (apiBase.isBlank()) {
-            addMessage("OMNIA", "Mutaxassislar katalogi uchun Sozlama orqali OMNIA API serverini ulang.", false)
+            addMessage("XADICHA", "Mutaxassislar katalogi uchun Sozlama orqali XADICHA API serverini ulang.", false)
             return
         }
         runOnUiThread { if (!activityDestroyed) status.text = "BARCHA MUTAXASSISLAR YUKLANMOQDA…" }
@@ -511,7 +526,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                         addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
                     }
                     val dialog = android.app.AlertDialog.Builder(this)
-                        .setTitle("OMNIA • BARCHA MUTAXASSISLAR (${items.size})")
+                        .setTitle("XADICHA • BARCHA MUTAXASSISLAR (${items.size})")
                         .setView(dialogContent)
                         .setNegativeButton("Yopish", null)
                         .create()
@@ -523,7 +538,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                         selectedAgent = found.optString("id", "general")
                         val name = found.optString("name", selectedAgent)
                         status.text = "AGENT: " + name.uppercase(Locale.getDefault())
-                        addMessage("OMNIA • MUTAXASSIS", "$name tanlandi. Uning bilim manbalarini yangilashga urinaman.", false)
+                        addMessage("XADICHA • MUTAXASSIS", "$name tanlandi. Uning bilim manbalarini yangilashga urinaman.", false)
                         researchSpecialist(selectedAgent, name)
                         dialog.dismiss()
                     }
@@ -550,7 +565,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                         (resources.displayMetrics.heightPixels * 0.82).toInt())
                 }
             } catch (e: Exception) {
-                addMessage("OMNIA", "Mutaxassislar katalogini yuklashda xatolik: ${e.message}", false)
+                addMessage("XADICHA", "Mutaxassislar katalogini yuklashda xatolik: ${e.message}", false)
                 runOnUiThread { if (!activityDestroyed) status.text = "AGENT DIRECTORY OFFLINE" }
             }
         }
@@ -560,11 +575,11 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private fun importOpenKnowledge() {
         val coreIds = setOf("general","voice","memory","research","phone","planner","coding","business","finance","documents","calendar","translator","creative","communications","smarthome","orchestrator","cyber","data","science","education","health","legal","travel","devices","engineering","strategist")
         if (selectedAgent in coreIds) {
-            addMessage("OMNIA • OCHIQ BILIM", "Avval 3 180 MUTAXASSIS katalogidan mutaxassis tanlang. Ochiq ilmiy bilim aynan uning bazasiga saqlanadi.", false)
+            addMessage("XADICHA • OCHIQ BILIM", "Avval 3 180 MUTAXASSIS katalogidan mutaxassis tanlang. Ochiq ilmiy bilim aynan uning bazasiga saqlanadi.", false)
             return
         }
         if (apiBase.isBlank()) {
-            addMessage("OMNIA • OCHIQ BILIM", "Avval Sozlama orqali OMNIA backend serverini ulang.", false)
+            addMessage("XADICHA • OCHIQ BILIM", "Avval Sozlama orqali XADICHA backend serverini ulang.", false)
             return
         }
         val queryField = EditText(this).apply {
@@ -574,13 +589,13 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         }
         android.app.AlertDialog.Builder(this)
             .setTitle("Ochiq ilmiy bilimni yig‘ish")
-            .setMessage("OMNIA OpenAlex bazasidan CC-BY litsenziyali ochiq ilmiy ishlarni izlaydi.")
+            .setMessage("XADICHA OpenAlex bazasidan CC-BY litsenziyali ochiq ilmiy ishlarni izlaydi.")
             .setView(queryField)
             .setNegativeButton("Bekor qilish", null)
             .setPositiveButton("Izlash va saqlash") { _, _ ->
                 val query = queryField.text.toString().trim()
                 if (query.length < 2) {
-                    addMessage("OMNIA • OCHIQ BILIM", "Qidiruv mavzusini kiriting.", false)
+                    addMessage("XADICHA • OCHIQ BILIM", "Qidiruv mavzusini kiriting.", false)
                     return@setPositiveButton
                 }
                 status.text = "OCHIQ ILMIY MANBALAR YUKLANMOQDA…"
@@ -603,10 +618,10 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                             "\nCC-BY talabiga mos: " + data.optInt("eligible_cc_by") +
                             "\nBilim bazasiga saqlandi: " + data.optInt("saved") +
                             "\n\nBu manbali bilimlar bazasini boyitadi; AI modelining vaznlarini qayta o‘qitmaydi."
-                        addMessage("OMNIA • OCHIQ BILIM", message, false)
+                        addMessage("XADICHA • OCHIQ BILIM", message, false)
                         runOnUiThread { if (!activityDestroyed) status.text = "OPEN KNOWLEDGE • SAVED" }
                     } catch (e: Exception) {
-                        addMessage("OMNIA • OCHIQ BILIM", "Ochiq bilimni yuklashda xatolik: " + e.message, false)
+                        addMessage("XADICHA • OCHIQ BILIM", "Ochiq bilimni yuklashda xatolik: " + e.message, false)
                         runOnUiThread { if (!activityDestroyed) status.text = "OPEN KNOWLEDGE ERROR" }
                     }
                 }
@@ -615,7 +630,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun openMultiModel() {
         if (apiBase.isBlank()) {
-            addMessage("OMNIA • KO‘P MODEL", "Avval Sozlama orqali OMNIA backend serverini ulang.", false)
+            addMessage("XADICHA • KO‘P MODEL", "Avval Sozlama orqali XADICHA backend serverini ulang.", false)
             return
         }
         runOnUiThread { if (!activityDestroyed) status.text = "AI MODELLAR ANIQLANMOQDA…" }
@@ -629,7 +644,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                 if (modelsConn.responseCode !in 200..299) throw Exception(modelsRaw.take(250))
                 val providers = JSONObject(modelsRaw).optJSONArray("providers") ?: org.json.JSONArray()
                 if (providers.length() < 2) {
-                    addMessage("OMNIA • KO‘P MODEL", "Kamida 2 ta AI provayder serverda sozlanishi kerak. AI kalitlarini Android ilovasiga emas, backend server muhitiga joylashtiring.", false)
+                    addMessage("XADICHA • KO‘P MODEL", "Kamida 2 ta AI provayder serverda sozlanishi kerak. AI kalitlarini Android ilovasiga emas, backend server muhitiga joylashtiring.", false)
                     runOnUiThread { if (!activityDestroyed) status.text = "2+ PROVIDERS REQUIRED" }
                     return@runIo
                 }
@@ -658,7 +673,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                                 if (selected[index]) chosen.put(label.substringBefore(" • "))
                             }
                             if (prompt.length < 3 || chosen.length() < 2) {
-                                addMessage("OMNIA • KO‘P MODEL", "Kamida 2 ta model va 3 belgidan uzun topshiriq tanlang.", false)
+                                addMessage("XADICHA • KO‘P MODEL", "Kamida 2 ta model va 3 belgidan uzun topshiriq tanlang.", false)
                                 return@setPositiveButton
                             }
                             runIo {
@@ -688,17 +703,17 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                                         }
                                         append("\\nESLATMA: Modellarning javoblari mustaqil AI fikrlari; tasdiqlangan fakt emas. Manbalarni alohida tekshiring.")
                                     }
-                                    addMessage("OMNIA • PARALLEL AI", report, false)
+                                    addMessage("XADICHA • PARALLEL AI", report, false)
                                     runOnUiThread { if (!activityDestroyed) status.text = "MULTI-MODEL • READY" }
                                 } catch (e: Exception) {
-                                    addMessage("OMNIA • KO‘P MODEL", "Parallel tahlil xatosi: " + e.message, false)
+                                    addMessage("XADICHA • KO‘P MODEL", "Parallel tahlil xatosi: " + e.message, false)
                                     runOnUiThread { if (!activityDestroyed) status.text = "MULTI-MODEL ERROR" }
                                 }
                             }
                         }.show()
                 }
             } catch (e: Exception) {
-                addMessage("OMNIA • KO‘P MODEL", "AI provayderlarini aniqlashda xatolik: " + e.message, false)
+                addMessage("XADICHA • KO‘P MODEL", "AI provayderlarini aniqlashda xatolik: " + e.message, false)
                 runOnUiThread { if (!activityDestroyed) status.text = "MODEL DISCOVERY FAILED" }
             }
         }
@@ -706,7 +721,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun openEcosystem() {
         if (apiBase.isBlank()) {
-            addMessage("OMNIA • EKO TIZIM", "Avval Sozlama bo‘limida OMNIA backend manzilini kiriting.", false)
+            addMessage("XADICHA • EKO TIZIM", "Avval Sozlama bo‘limida XADICHA backend manzilini kiriting.", false)
             return
         }
         runOnUiThread { if (!activityDestroyed) status.text = "EKO TIZIM HOLATI TEKSHIRILMOQDA…" }
@@ -727,10 +742,10 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                     "\nModullar: " + data.optInt("modules_available") + " (faol: " + data.optInt("modules_enabled") + ")" +
                     "\nBilim bazasi: " + data.optInt("specialists_with_knowledge") + " mutaxassis / " + data.optInt("knowledge_sources_saved") + " manba" +
                     "\nAI provayder ulangan: " + (integrations?.optBoolean("ai_provider") == true)
-                addMessage("OMNIA • EKO TIZIM", message, false)
-                runOnUiThread { if (!activityDestroyed) status.text = "OMNIA ECOSYSTEM • " + data.optString("version") }
+                addMessage("XADICHA • EKO TIZIM", message, false)
+                runOnUiThread { if (!activityDestroyed) status.text = "XADICHA ECOSYSTEM • " + data.optString("version") }
             } catch (e: Exception) {
-                addMessage("OMNIA • EKO TIZIM", "Holatni olishda xatolik: " + e.message, false)
+                addMessage("XADICHA • EKO TIZIM", "Holatni olishda xatolik: " + e.message, false)
                 runOnUiThread { if (!activityDestroyed) status.text = "ECOSYSTEM CONNECTION ERROR" }
             }
         }
@@ -750,10 +765,10 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                 if (conn.responseCode !in 200..299) throw Exception(raw.take(300))
                 val result = JSONObject(raw)
                 val found = result.optInt("found")
-                addMessage("OMNIA • BILIM BAZASI", "$name uchun internetdan $found ta manba topildi va alohida bazaga saqlandi. Manbalar keyingi suhbatlarda mutaxassis kontekstiga qo‘shiladi.", false)
+                addMessage("XADICHA • BILIM BAZASI", "$name uchun internetdan $found ta manba topildi va alohida bazaga saqlandi. Manbalar keyingi suhbatlarda mutaxassis kontekstiga qo‘shiladi.", false)
                 runOnUiThread { if (!activityDestroyed) status.text = "AGENT READY • $found SOURCES" }
             } catch (e: Exception) {
-                addMessage("OMNIA • BILIM BAZASI", "$name uchun internet tadqiqoti bajarilmadi: ${e.message}. Mutaxassis ishlashda davom etadi, lekin bilim bazasi hozircha yangilanmadi.", false)
+                addMessage("XADICHA • BILIM BAZASI", "$name uchun internet tadqiqoti bajarilmadi: ${e.message}. Mutaxassis ishlashda davom etadi, lekin bilim bazasi hozircha yangilanmadi.", false)
                 runOnUiThread { if (!activityDestroyed) status.text = "AGENT READY • RESEARCH RETRY NEEDED" }
             }
         }
@@ -762,11 +777,11 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
     private fun chooseAgent() {
         val names = arrayOf("Umumiy yordamchi","Ovoz va tarjimon","Xotira yordamchisi","Internet tadqiqotchisi","Telefon yordamchisi","Vazifa rejalashtiruvchi","Dasturchi","Biznes maslahatchi","Moliya tahlilchisi","Hujjat tahlilchisi","Kalendar rejalashtiruvchi","Tarjimon","Ijodiy yordamchi","Aloqa yordamchisi","Smart-home yordamchisi","Ko‘p agentli boshqaruvchi")
         val ids = arrayOf("general","voice","memory","research","phone","planner","coding","business","finance","documents","calendar","translator","creative","communications","smarthome","orchestrator")
-        android.app.AlertDialog.Builder(this).setTitle("OMNIA AI agentini tanlang")
+        android.app.AlertDialog.Builder(this).setTitle("XADICHA AI agentini tanlang")
             .setSingleChoiceItems(names, ids.indexOf(selectedAgent)) { dialog, which ->
                 selectedAgent = ids[which]
                 status.text = "AGENT: " + names[which].uppercase(Locale.getDefault())
-                addMessage("OMNIA", "Faol agent: ${names[which]}. Topshiriqni yozing va YUBOR tugmasini bosing.", false)
+                addMessage("XADICHA", "Faol agent: ${names[which]}. Topshiriqni yozing va YUBOR tugmasini bosing.", false)
                 dialog.dismiss()
             }.setNegativeButton("Yopish", null).show()
     }
@@ -785,7 +800,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         if (apiBase.isBlank()) {
-            addMessage("OMNIA", "Avval Sozlama orqali OMNIA serverini ulang.", false)
+            addMessage("XADICHA", "Avval Sozlama orqali XADICHA serverini ulang.", false)
             return
         }
         input.setText("")
@@ -818,7 +833,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                     append("\n\n").append(result.optString("final_result"))
                     append("\n\n").append(result.optString("execution_boundary"))
                 }
-                addMessage("OMNIA • AGENTLAR JAMOASI", answer, false)
+                addMessage("XADICHA • AGENTLAR JAMOASI", answer, false)
                 runOnUiThread {
                     if (!activityDestroyed) {
                         tts?.speak(result.optString("final_result"), TextToSpeech.QUEUE_FLUSH, null, "omnia-team")
@@ -826,7 +841,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                 }
             } catch (e: Exception) {
-                addMessage("OMNIA", "Jamoaviy topshiriq bajarilmadi: ${e.message}", false)
+                addMessage("XADICHA", "Jamoaviy topshiriq bajarilmadi: ${e.message}", false)
                 runOnUiThread { if (!activityDestroyed) status.text = "JAMOA XATOLIGI" }
             }
         }
@@ -841,31 +856,31 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                     val number = text.substringAfter("qil ").trim()
                     val uri = android.net.Uri.parse("tel:" + android.net.Uri.encode(number))
                     startActivity(Intent(Intent.ACTION_DIAL, uri))
-                    addMessage("OMNIA • TELEFON", "Telefon ilovasi ochildi. Qo‘ng‘iroqni o‘zingiz tasdiqlaysiz.", false)
+                    addMessage("XADICHA • TELEFON", "Telefon ilovasi ochildi. Qo‘ng‘iroqni o‘zingiz tasdiqlaysiz.", false)
                     return true
                 }
                 lower.startsWith("xaritada ") || lower.startsWith("manzilni ko'rsat ") -> {
                     val query = text.substringAfter(' ').trim()
                     startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(query))))
-                    addMessage("OMNIA • XARITA", "Xarita ilovasi ochildi: $query", false)
+                    addMessage("XADICHA • XARITA", "Xarita ilovasi ochildi: $query", false)
                     return true
                 }
                 lower.startsWith("brauzerda qidir ") || lower.startsWith("internetda qidir ") -> {
                     val query = text.substringAfter(' ').trim()
                     startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(query))))
-                    addMessage("OMNIA • BRAUZER", "Brauzerda qidiruv ochildi: $query", false)
+                    addMessage("XADICHA • BRAUZER", "Brauzerda qidiruv ochildi: $query", false)
                     return true
                 }
                 lower.startsWith("sms yoz ") -> {
                     val body = text.removeRange(0, 8).trim()
                     startActivity(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")).putExtra("sms_body", body))
-                    addMessage("OMNIA • SMS", "SMS ilovasi ochildi. Xabarni yuborishdan oldin tekshirib, o‘zingiz tasdiqlang.", false)
+                    addMessage("XADICHA • SMS", "SMS ilovasi ochildi. Xabarni yuborishdan oldin tekshirib, o‘zingiz tasdiqlang.", false)
                     return true
                 }
                 lower.startsWith("email yoz ") -> {
                     val body = text.removeRange(0, 10).trim()
                     startActivity(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:")).putExtra(Intent.EXTRA_TEXT, body))
-                    addMessage("OMNIA • EMAIL", "Email ilovasi ochildi. Xatni tekshirib, o‘zingiz yuboring.", false)
+                    addMessage("XADICHA • EMAIL", "Email ilovasi ochildi. Xatni tekshirib, o‘zingiz yuboring.", false)
                     return true
                 }
                 lower.startsWith("whatsappga yubor ") || lower.startsWith("ulash ") -> {
@@ -874,8 +889,8 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, body)
                     }
-                    startActivity(Intent.createChooser(share, "OMNIA • Xabarni qaysi ilovada ulashasiz?"))
-                    addMessage("OMNIA • ULASHISH", "Ulashish oynasi ochildi. WhatsApp yoki boshqa ilovani tanlab, yuborishni o‘zingiz tasdiqlang.", false)
+                    startActivity(Intent.createChooser(share, "XADICHA • Xabarni qaysi ilovada ulashasiz?"))
+                    addMessage("XADICHA • ULASHISH", "Ulashish oynasi ochildi. WhatsApp yoki boshqa ilovani tanlab, yuborishni o‘zingiz tasdiqlang.", false)
                     return true
                 }
                 lower.startsWith("kalendar reja ") || lower.startsWith("taqvimga qo'sh ") -> {
@@ -884,17 +899,17 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                     val end = begin + 60L * 60L * 1000L
                     val event = Intent(Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI).apply {
                         putExtra(android.provider.CalendarContract.Events.TITLE, title)
-                        putExtra(android.provider.CalendarContract.Events.DESCRIPTION, "OMNIA orqali tayyorlangan. Vaqt va tafsilotlarni tekshiring.")
+                        putExtra(android.provider.CalendarContract.Events.DESCRIPTION, "XADICHA orqali tayyorlangan. Vaqt va tafsilotlarni tekshiring.")
                         putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
                         putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, end)
                     }
                     startActivity(event)
-                    addMessage("OMNIA • KALENDAR", "Kalendar hodisasi qoralamasi ochildi (boshlanishi 1 soatdan keyin). Vaqtni tekshirib saqlang.", false)
+                    addMessage("XADICHA • KALENDAR", "Kalendar hodisasi qoralamasi ochildi (boshlanishi 1 soatdan keyin). Vaqtni tekshirib saqlang.", false)
                     return true
                 }
             }
         } catch (e: Exception) {
-            addMessage("OMNIA • TELEFON", "Telefon ilovasini ochib bo‘lmadi: ${e.message}", false)
+            addMessage("XADICHA • TELEFON", "Telefon ilovasini ochib bo‘lmadi: ${e.message}", false)
             return true
         }
         return false
@@ -902,10 +917,10 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun askCore(prompt: String) {
         if (apiBase.isBlank()) {
-            addMessage("OMNIA", "AI server hali ulanmagan. ⚙ Sozlama orqali OMNIA server manzilini kiriting. Hozircha internet qidiruvi va telefondagi ovoz funksiyalaridan foydalanishingiz mumkin.", false)
+            addMessage("XADICHA", "AI server hali ulanmagan. ⚙ Sozlama orqali XADICHA server manzilini kiriting. Hozircha internet qidiruvi va telefondagi ovoz funksiyalaridan foydalanishingiz mumkin.", false)
             return
         }
-        status.text = "OMNIA IS THINKING…"
+        status.text = "XADICHA IS THINKING…"
         val agentForRequest = selectedAgent
         runIo {
             try {
@@ -962,15 +977,15 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                     json.optString("result", json.optString("answer",
                     json.optString("response", json.optString("reply", response)))))
                 if (answer.isBlank()) throw Exception("Server bo‘sh javob qaytardi")
-                addMessage("OMNIA", answer, false)
+                addMessage("XADICHA", answer, false)
                 runOnUiThread {
                     if (!activityDestroyed) {
-                        tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "omnia-reply")
+                        tts?.speak("Bismillahir rohmanir rohiym. $answer", TextToSpeech.QUEUE_FLUSH, null, "omnia-reply")
                         status.text = "PERSONAL AI • READY"
                     }
                 }
             } catch (e: Exception) {
-                addMessage("OMNIA", "Server bilan bog‘lanishda xatolik: ${e.message}. Internet qaytsa qayta urinib ko‘ring.", false)
+                addMessage("XADICHA", "Server bilan bog‘lanishda xatolik: ${e.message}. Internet qaytsa qayta urinib ko‘ring.", false)
                 runOnUiThread { if (!activityDestroyed) status.text = "SERVER CONNECTION NEEDED" }
             }
         }
@@ -984,7 +999,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         if (apiBase.isBlank()) {
-            addMessage("OMNIA", "Reja tuzish uchun avval Sozlama orqali OMNIA API server manzilini ulang.", false)
+            addMessage("XADICHA", "Reja tuzish uchun avval Sozlama orqali XADICHA API server manzilini ulang.", false)
             return
         }
         input.setText("")
@@ -1021,10 +1036,10 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                     append("\\n\\nReja saqlandi. Tashqi amallar avtomatik bajarilmadi.")
                 }
-                addMessage("OMNIA • REJA", answer, false)
+                addMessage("XADICHA • REJA", answer, false)
                 runOnUiThread { status.text = "PERSONAL AI • READY" }
             } catch (e: Exception) {
-                addMessage("OMNIA", "Reja tuzishda xatolik: ${e.message}", false)
+                addMessage("XADICHA", "Reja tuzishda xatolik: ${e.message}", false)
                 runOnUiThread { status.text = "SERVER CONNECTION NEEDED" }
             }
         }
@@ -1060,14 +1075,14 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         if (running) {
             stopService(intent)
             prefs.edit().putBoolean("wake_enabled", false).apply()
-            addMessage("OMNIA • OVOZ", "Fon rejimidagi tinglash to‘xtatildi.", false)
+            addMessage("XADICHA • OVOZ", "Fon rejimidagi tinglash to‘xtatildi.", false)
         } else {
             try {
                 if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
                 prefs.edit().putBoolean("wake_enabled", true).apply()
-                addMessage("OMNIA • OVOZ", "Fon rejimidagi uyg‘otish tinglashi yoqildi. Bildirishnoma doim ko‘rinadi. “OMNIA” deb murojaat qiling; buyruqni bajarishdan oldin ilovani ochib tasdiqlang.", false)
+                addMessage("XADICHA • OVOZ", "Fon rejimidagi uyg‘otish tinglashi yoqildi. Bildirishnoma doim ko‘rinadi. “XADICHA” deb murojaat qiling; buyruqni bajarishdan oldin ilovani ochib tasdiqlang.", false)
             } catch (e: Exception) {
-                addMessage("OMNIA • OVOZ", "Fon tinglashni yoqib bo‘lmadi: ${e.message}", false)
+                addMessage("XADICHA • OVOZ", "Fon tinglashni yoqib bo‘lmadi: ${e.message}", false)
             }
         }
     }
@@ -1078,7 +1093,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
             grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             toggleWakeWord()
         } else if (requestCode == 902) {
-            addMessage("OMNIA • OVOZ", "Mikrofon ruxsatisiz fon tinglash ishlamaydi.", false)
+            addMessage("XADICHA • OVOZ", "Mikrofon ruxsatisiz fon tinglash ishlamaydi.", false)
         }
     }
 
@@ -1092,7 +1107,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         val command = intent?.getStringExtra(OmniaWakeService.EXTRA_COMMAND)?.trim().orEmpty()
         if (command.isNotBlank()) {
             input.setText(command)
-            addMessage("OMNIA • FON OVOZI", "Uyg‘otish so‘zidan keyingi buyruq aniqlandi. Yuborish uchun tekshiring.", false)
+            addMessage("XADICHA • FON OVOZI", "Uyg‘otish so‘zidan keyingi buyruq aniqlandi. Yuborish uchun tekshiring.", false)
             sendMessage()
             intent?.removeExtra(OmniaWakeService.EXTRA_COMMAND)
         }
@@ -1105,7 +1120,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "uz-UZ")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "OMNIA ga gapiring")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "XADICHA ga gapiring")
         }
         try { startActivityForResult(intent, 71) } catch (_: Exception) {
             Toast.makeText(this, "Ovozli kiritish ishga tushmadi", Toast.LENGTH_SHORT).show()
@@ -1123,7 +1138,7 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun openMemory() {
         if (apiBase.isBlank()) {
-            addMessage("OMNIA", "Xotira serveri uchun avval Sozlama orqali API manzilini ulang.", false)
+            addMessage("XADICHA", "Xotira serveri uchun avval Sozlama orqali API manzilini ulang.", false)
             return
         }
         status.text = "XOTIRA YUKLANMOQDA…"
@@ -1143,10 +1158,10 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                             .append(item.optString("content").take(500)).append("\\n")
                     }
                 }
-                addMessage("OMNIA • XOTIRA", text, false)
+                addMessage("XADICHA • XOTIRA", text, false)
                 runOnUiThread { status.text = "PERSONAL AI • READY" }
             } catch (e: Exception) {
-                addMessage("OMNIA", "Xotirani olishda xatolik: ${e.message}", false)
+                addMessage("XADICHA", "Xotirani olishda xatolik: ${e.message}", false)
                 runOnUiThread { status.text = "SERVER CONNECTION NEEDED" }
             }
         }
@@ -1186,10 +1201,10 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                     append("\\nManbalarni tekshirib chiqing; qidiruv natijalari xato bo‘lishi mumkin.")
                 }
-                addMessage("OMNIA • INTERNET", answer, false)
+                addMessage("XADICHA • INTERNET", answer, false)
                 runOnUiThread { status.text = "PERSONAL AI • READY" }
             } catch (e: Exception) {
-                addMessage("OMNIA", "Internet qidiruvida xatolik: ${e.message}", false)
+                addMessage("XADICHA", "Internet qidiruvida xatolik: ${e.message}", false)
                 runOnUiThread { status.text = "SEARCH FAILED" }
             }
         }
@@ -1210,8 +1225,8 @@ class OmniaActivity : Activity(), TextToSpeech.OnInitListener {
 private object AlertDialogBuilder {
     fun show(activity: Activity, field: EditText, save: () -> Unit) {
         android.app.AlertDialog.Builder(activity)
-            .setTitle("OMNIA server sozlamasi")
-            .setMessage("AI javoblari uchun ishlayotgan OMNIA API manzilini kiriting.")
+            .setTitle("XADICHA server sozlamasi")
+            .setMessage("AI javoblari uchun ishlayotgan XADICHA API manzilini kiriting.")
             .setView(field)
             .setPositiveButton("Saqlash") { _, _ -> save() }
             .setNegativeButton("Bekor qilish", null)
@@ -1226,7 +1241,7 @@ private class OmniaOrbView(context: Context) : View(context) {
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.5f
-        color = Color.argb(150, 88, 220, 245)
+        color = Color.argb(170, 197, 157, 255)
     }
     private val core = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1247,19 +1262,19 @@ private class OmniaOrbView(context: Context) : View(context) {
             null, Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, radius * 1.7f, glow)
         core.shader = RadialGradient(cx - radius * .25f, cy - radius * .30f, radius * 1.25f,
-            intArrayOf(Color.rgb(153, 248, 255), Color.rgb(38, 153, 204), Color.rgb(10, 35, 74)),
+            intArrayOf(Color.rgb(239, 222, 255), Color.rgb(139, 82, 208), Color.rgb(31, 14, 58)),
             floatArrayOf(0f, .42f, 1f), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, radius, core)
         core.shader = null
         canvas.drawCircle(cx, cy, radius * 1.22f, ring)
         ring.strokeWidth = 1f
-        ring.color = Color.argb(90, 100, 225, 245)
+        ring.color = Color.argb(100, 193, 148, 255)
         canvas.drawCircle(cx, cy, radius * 1.43f, ring)
-        ring.color = Color.argb(150, 88, 220, 245)
+        ring.color = Color.argb(170, 197, 157, 255)
         canvas.drawArc(RectF(cx - radius * 1.55f, cy - radius * 1.55f,
             cx + radius * 1.55f, cy + radius * 1.55f), 205f, 125f, false, ring)
         canvas.drawArc(RectF(cx - radius * 1.55f, cy - radius * 1.55f,
             cx + radius * 1.55f, cy + radius * 1.55f), 25f, 105f, false, ring)
-        canvas.drawText("O M N I A", cx, height - 5f * density, label)
+        canvas.drawText("X A D I C H A", cx, height - 5f * density, label)
     }
 }
